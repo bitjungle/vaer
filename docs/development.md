@@ -12,6 +12,7 @@ This guide covers how to get the Vær server and supporting infrastructure runni
 - [Environment Configuration](#environment-configuration)
 - [Testing with MCP Inspector](#testing-with-mcp-inspector)
 - [Useful Commands](#useful-commands)
+- [Continuous Integration](#continuous-integration)
 - [Troubleshooting](#troubleshooting)
 - [What You Get](#what-you-get)
 
@@ -430,6 +431,52 @@ npm run build
 
 # Clean build artifacts
 rm -rf dist/
+```
+
+## Continuous Integration
+
+Two GitHub Actions workflows live in `.github/workflows/`:
+
+| Workflow | File | Trigger | Runner | Steps |
+|----------|------|---------|--------|-------|
+| CI | `ci.yml` | Push and pull request to `main` | Self-hosted on moby (`[self-hosted, moby]`) | `npm ci`, typecheck, lint, build, unit tests |
+| Integration Tests | `integration.yml` | Manual only (`workflow_dispatch`) | GitHub-hosted (`ubuntu-latest`) | Starts the Docker Compose stack, runs integration tests |
+
+**Why CI runs on moby:** GitHub-hosted runs cost money, so routine CI uses the self-hosted runner instead.
+
+**Why integration tests are manual and not on moby:** moby also runs the production vaer stack. The workflow's `docker compose up` / `down` uses the same project name, container names and ports (8080, 3000), so on moby it would replace and then stop production. Run it by hand from the Actions tab (or `gh workflow run integration.yml`) when needed. Each run uses a paid GitHub-hosted runner.
+
+**Fork pull requests:** the repository is public, so a fork PR would run its code on moby. The repo requires approval before workflows run for PRs from any external contributor (Settings → Actions → General). Review a fork PR's changes before approving its workflow run.
+
+### The runner on moby
+
+- Folder: `~/actions-runner-vaer` (separate from `~/actions-runner`, which serves another repository)
+- Name: `moby-vaer`, labels `self-hosted, Linux, X64, moby`
+- Service: `actions.runner.bitjungle-vaer.moby-vaer.service`, runs as `runema`, starts at boot
+
+```bash
+# On moby: service status and logs
+sudo systemctl status actions.runner.bitjungle-vaer.moby-vaer
+journalctl -u actions.runner.bitjungle-vaer.moby-vaer -f
+
+# From anywhere: check that GitHub sees the runner as online
+gh api repos/bitjungle/vaer/actions/runners --jq '.runners[]|"\(.name) \(.status)"'
+```
+
+The runner updates itself. If it ever has to be registered again, download the **current** release from [actions/runner releases](https://github.com/actions/runner/releases); older packages are refused at registration.
+
+```bash
+# On your machine: get a registration token (valid for one hour)
+gh api -X POST repos/bitjungle/vaer/actions/runners/registration-token --jq .token
+
+# On moby
+mkdir ~/actions-runner-vaer && cd ~/actions-runner-vaer
+curl -sLO https://github.com/actions/runner/releases/download/v<VERSION>/actions-runner-linux-x64-<VERSION>.tar.gz
+tar xzf actions-runner-linux-x64-<VERSION>.tar.gz
+./config.sh --url https://github.com/bitjungle/vaer --token <TOKEN> \
+  --name moby-vaer --labels moby --work _work --unattended
+sudo ./svc.sh install runema
+sudo ./svc.sh start
 ```
 
 ## Troubleshooting

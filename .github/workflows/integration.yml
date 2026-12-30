@@ -1,8 +1,8 @@
 name: Integration Tests
 
+# Manual only. Runs on a GitHub-hosted runner, because on moby
+# `docker compose up/down` would clash with the production vaer stack.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:

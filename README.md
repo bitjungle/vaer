@@ -275,6 +275,8 @@ METNO_PROXY_BASE_URL=http://localhost:8080 npx @modelcontextprotocol/inspector n
 
 For detailed testing instructions, see [docs/development.md](docs/development.md).
 
+CI (typecheck, lint, build, unit tests) runs on every push and pull request to `main`, on a self-hosted GitHub Actions runner. Integration tests in CI are started manually. See [Continuous Integration](docs/development.md#continuous-integration).
+
 ---
 
 ## Deployment
