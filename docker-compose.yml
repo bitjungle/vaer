@@ -9,7 +9,7 @@ services:
       dockerfile: Dockerfile
       args:
         # Override this with your own User-Agent
-        METNO_USER_AGENT: "vaer/0.1.0 developer@example.com"
+        METNO_USER_AGENT: "bitjungle-weather-service/1.0 devel@bitjungle.com"
     ports:
       - "8080:80"
     environment:
