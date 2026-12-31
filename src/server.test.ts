@@ -13,6 +13,7 @@ import { createMcpServer, type ServerDependencies } from './server.js';
 import type { ServerConfig } from './config/env.js';
 import type { ProxyClient } from './domain/proxy-client.js';
 import type { FrostClient } from './domain/frost-client.js';
+import type { SkyClient } from './domain/sky-client.js';
 
 const config = {
   serverName: 'vaer-metno',
@@ -79,11 +80,11 @@ describe('MCP server (2025-era client, in memory)', () => {
     const { tools } = await client.listTools();
     expect(tools.length).toBeGreaterThanOrEqual(9);
     for (const tool of tools) {
-      expect(tool.name, tool.name).toMatch(/^(weather|places)_[a-z_]+$/);
+      expect(tool.name, tool.name).toMatch(/^(weather|places|sky)_[a-z_]+$/);
       expect(tool.title, tool.name).toBeTruthy();
       expect(tool.description, tool.name).toBeTruthy();
       expect(tool.annotations?.readOnlyHint, tool.name).toBe(true);
-      expect(tool.annotations?.openWorldHint, tool.name).toBe(true);
+      expect(typeof tool.annotations?.openWorldHint, tool.name).toBe('boolean');
       expect(tool.outputSchema?.type, tool.name).toBe('object');
     }
   });
@@ -179,5 +180,84 @@ describe('MCP server (2026-07-28, stateless HTTP handler)', () => {
     expect(data.result.resultType).toBe('complete');
     expect(data.result.isError).toBeFalsy();
     expect(data.result._meta['io.modelcontextprotocol/serverInfo'].name).toBe('vaer-metno');
+  });
+});
+
+describe('MCP server with the astronomy service (stubbed)', () => {
+  let client: Client;
+  const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+  const visibleObject = {
+    id: 'jupiter', name: 'Jupiter', kind: 'planet', type: 'planet', magnitude: -2.4,
+    max_altitude: 44.5, max_altitude_time: '2027-01-07T02:15:00Z', direction_at_max: 'S',
+    above_min_from: '2027-01-06T21:00:00Z', above_min_to: '2027-01-07T05:00:00Z',
+    moon_separation: 132.6, constellation: null, common_name: null,
+  };
+  const skyClient = {
+    postJson: async (path: string) => {
+      if (path === '/visible') return { objects: [visibleObject] };
+      if (path === '/events') {
+        return {
+          events: [
+            { type: 'opposition', time: '2027-02-19T12:00:00Z', title: 'Mars at opposition', details: { planet: 'Mars' }, visible_from_location: true },
+            { type: 'lunar_eclipse', time: '2027-07-18T16:00:00Z', title: 'Penumbral lunar eclipse', details: {}, visible_from_location: false },
+          ],
+        };
+      }
+      return { points: [] };
+    },
+    postBinary: async () => PNG,
+  } as unknown as SkyClient;
+
+  beforeAll(async () => {
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await createMcpServer(config, { ...deps, skyClient }).connect(serverTransport);
+    client = new Client({ name: 'conformance-test', version: '1.0.0' });
+    await client.connect(clientTransport);
+  });
+
+  afterAll(async () => {
+    await client.close();
+  });
+
+  it('offers the sky tools with metadata', async () => {
+    const { tools } = await client.listTools();
+    const sky = tools.filter((t) => t.name.startsWith('sky_'));
+    expect(sky.map((t) => t.name).sort()).toEqual(['sky_get_chart', 'sky_get_events', 'sky_get_visible_objects']);
+    expect(sky.find((t) => t.name === 'sky_get_chart')?.annotations?.openWorldHint).toBe(false);
+  });
+
+  it('returns visible objects that pass output validation', async () => {
+    const result = await client.callTool({ name: 'sky_get_visible_objects', arguments: { location: { lat: 59.21, lon: 9.61 } } });
+    expect(result.isError).toBeFalsy();
+    const output = result.structuredContent as { objects: Array<{ name: string }>; window: { darkness: string } };
+    expect(output.objects[0].name).toBe('Jupiter');
+    expect(['astronomical', 'nautical', 'civil', 'none']).toContain(output.window.darkness);
+  });
+
+  it('returns a chart as image content', async () => {
+    const result = await client.callTool({
+      name: 'sky_get_chart',
+      arguments: { location: { lat: 59.21, lon: 9.61 }, kind: 'horizon', time: '2027-01-06T21:00:00Z' },
+    });
+    expect(result.isError).toBeFalsy();
+    const image = (result.content as Array<{ type: string; data?: string; mimeType?: string }>).find((c) => c.type === 'image');
+    expect(image?.mimeType).toBe('image/png');
+    expect(Buffer.from(image!.data!, 'base64').equals(PNG)).toBe(true);
+  });
+
+  it('requires a target for optic charts', async () => {
+    const result = await client.callTool({ name: 'sky_get_chart', arguments: { location: { lat: 59.21, lon: 9.61 }, kind: 'optic' } });
+    expect(result.isError).toBe(true);
+  });
+
+  it('leaves out events that cannot be seen from the place by default', async () => {
+    const result = await client.callTool({
+      name: 'sky_get_events',
+      arguments: { location: { lat: 59.21, lon: 9.61 }, startDate: '2027-01-01', days: 365 },
+    });
+    expect(result.isError).toBeFalsy();
+    const output = result.structuredContent as { events: Array<{ type: string }>; notes: string[] };
+    expect(output.events.map((e) => e.type)).toEqual(['opposition']);
+    expect(output.notes.join(' ')).toContain('1 event(s) not observable');
   });
 });

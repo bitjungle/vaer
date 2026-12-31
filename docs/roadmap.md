@@ -41,6 +41,7 @@ Priorities below follow from that, and from what MET actually offers. See [MET A
 | MET warnings in the marine trip assessment (orange/red raise the trip risk) | #9 |
 | Geographic focus made explicit: server instructions, coverage in tool descriptions, note outside the Nordic region | #9 |
 | MCP spec 2026-07-28 via SDK v2 (2025 clients still served); Host/Origin validation; tool titles, annotations and output schemas; fixed Nowcast (MET retired `compact`) | #10 |
+| Astronomy service `vaer-sky` (Skyfield, Starplot): `sky_get_visible_objects`, `sky_get_chart`, `sky_get_events`; moon altitude and targets in the stargazing assessment | #11 |
 
 ---
 
@@ -59,6 +60,9 @@ Infrared satellite images show cloud cover at night, which helps when the foreca
 ### 5. Astronomy Workflow Polish
 
 - MCP prompt `plan_stargazing_night`, like `plan_outdoor_event`
+- Telescope profile (stored equipment) instead of passing focal lengths per chart
+- Close approaches (Moon–planet, planet–planet conjunctions) in `sky_get_events`
+- Smaller `vaer-sky` image (about 1.6 GB today, mostly Starplot's dependencies)
 - Add darkness to `weather_assess_outdoor_activity_window` (flag activities after dark)
 - Optional local time zone in assessment summaries (all times are UTC today)
 
@@ -92,7 +96,7 @@ API key authentication (`VAER_AUTH_MODE=api-key`) and configurable CORS, for dep
 
 ### 11. Astronomy Data Beyond MET (needs a decision)
 
-MET does not forecast seeing, transparency, light pollution or aurora activity. Adding them means non-MET sources, licences and attribution, which changes the project's "quality data from MET" focus. Decide before building.
+MET does not forecast seeing, transparency, light pollution or aurora activity, and satellite passes (ISS) need TLE data from CelesTrak. Skyfield can already compute satellite passes. Adding any of these means live non-MET sources, licences and attribution, which changes the project's "quality data from MET" focus. Decide before building.
 
 ### 12. Other
 

@@ -125,7 +125,7 @@ curl -X POST http://localhost:3000/mcp \
   -d '{"jsonrpc":"2.0","method":"tools/list","params":{},"id":1}'
 ```
 
-**Expected output:** JSON-RPC response with list of 11 tools:
+**Expected output:** JSON-RPC response with list of 14 tools (11 without `vaer-sky`, one fewer without `FROST_CLIENT_ID`):
 - `weather_get_location_forecast`
 - `weather_get_nowcast`
 - `weather_get_air_quality`
@@ -137,6 +137,9 @@ curl -X POST http://localhost:3000/mcp \
 - `weather_assess_stargazing_window`
 - `weather_assess_marine_trip_risk`
 - `places_resolve_name`
+- `sky_get_visible_objects`
+- `sky_get_chart`
+- `sky_get_events`
 
 ### View Service Logs
 
@@ -207,6 +210,26 @@ METNO_PROXY_BASE_URL=http://localhost:8080 \
   VAER_PORT=3000 \
   npm run dev
 ```
+
+## Optional: Astronomy Service (vaer-sky)
+
+The `sky_*` tools and the stargazing extras (moon altitude, targets) use `vaer-sky`, a Python service in `sky/` (Skyfield, Starplot, FastAPI). Docker Compose builds and starts it; the catalogs and the JPL ephemeris are downloaded at build time (image about 1.6 GB).
+
+For development without Docker (Python 3.13 and [uv](https://docs.astral.sh/uv/)):
+
+```bash
+cd sky
+export STARPLOT_DATA_PATH=$PWD/.data       # catalogs and ephemeris (gitignored)
+uv sync
+uv run python -m vaer_sky.setup_data      # once: about 230 MB download
+uv run pytest -q                           # tests
+SKY_PORT=8100 uv run vaer-sky              # serve on http://localhost:8100
+
+# In another terminal, point the MCP server at it
+SKY_SERVICE_URL=http://localhost:8100 METNO_PROXY_BASE_URL=http://localhost:8080 npm run dev
+```
+
+Endpoints (internal): `GET /health`, `POST /moon`, `POST /visible`, `POST /events`, `POST /chart` (PNG).
 
 ## Optional: Places Database Setup
 
@@ -585,7 +608,7 @@ Once the full stack is running, you have:
 
 ### MCP Capabilities
 
-**11 Tools:**
+**14 Tools:**
 1. `weather_get_location_forecast` - Global weather forecasts
 2. `weather_get_nowcast` - Nordic 2-hour precipitation
 3. `weather_get_air_quality` - Norway air quality & AQI
@@ -597,6 +620,9 @@ Once the full stack is running, you have:
 9. `weather_assess_stargazing_window` - Stargazing planning (darkness, moon, clouds)
 10. `weather_assess_marine_trip_risk` - Marine trip risk assessment
 11. `places_resolve_name` - Norwegian place name resolution
+12. `sky_get_visible_objects` - What's up tonight, with MET cloud forecast (vaer-sky)
+13. `sky_get_chart` - Star charts as images (vaer-sky)
+14. `sky_get_events` - Eclipses, oppositions, meteor showers, new moons (vaer-sky)
 
 **7 Resources:**
 - `metno://license` - MET Norway license information

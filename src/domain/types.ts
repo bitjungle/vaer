@@ -10,6 +10,7 @@ export type ErrorCode =
   | 'OUT_OF_COVERAGE'
   | 'RATE_LIMITED'
   | 'MET_API_UNAVAILABLE'
+  | 'SKY_SERVICE_UNAVAILABLE'
   | 'INTERNAL_ERROR';
 
 /**

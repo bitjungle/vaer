@@ -254,6 +254,13 @@ Running VÆR in practice (Claude Desktop against a home server) clarified its pu
 - **#5 Cloud layers:** the location forecast switched to Locationforecast `complete` and returns low/medium/high cloud, fog, dew point and gusts. This also fixed `includeProbabilistic`, which read fields that only exist in `complete`.
 - **#6 Stargazing:** `weather_assess_stargazing_window` rates each dark hour for telescope observing and gives per-night sunset, sunrise, astronomical darkness, moonrise, moonset and moon phase.
 
+### Astronomy (#11)
+
+- **`vaer-sky`**, a Python sidecar (Skyfield, Starplot, FastAPI) on the internal network, like `metno-proxy`. VÆR is TypeScript; Starplot's charts have no TypeScript equivalent, and keeping all astronomy in one Python service (Skyfield, which Starplot builds on) avoids two astronomy engines.
+- Three tools: `sky_get_visible_objects` (what's up tonight, with MET clouds), `sky_get_chart` (horizon, zenith and telescope/binocular views as MCP images) and `sky_get_events` (eclipses, oppositions, elongations, meteor showers, new moons; clouds for the next days). The stargazing assessment uses the Moon's altitude and suggests targets.
+- Nordic conditions throughout: darkness falls back to nautical/civil twilight on bright nights (and solar midnight under the midnight sun), with tighter magnitude limits; events say whether they are observable at the place.
+- Found along the way: Starplot (0.23) fails for an optic chart centred exactly on Jupiter or Saturn (light deflection divides by zero), so planet-centred charts are offset by 2 arcseconds.
+
 ### Operations
 
 - **#2 CI:** briefly moved to a self-hosted runner on the home server, then back to GitHub-hosted runners. The repository is public, so pull request code would have run on the host.

@@ -14,6 +14,8 @@ This server is designed to be used by MCP-compatible clients (e.g. AI assistants
 
 ---
 
+> **Using VÆR from Claude Desktop or another assistant?** See the [User Guide](README-user.md) for what you can ask, with example questions.
+
 ## Getting Started
 
 ```bash
@@ -44,6 +46,11 @@ That's it — you now have a running MCP server. See [Documentation](#documentat
   - `weather_get_marine_conditions` – coastal/marine summary
   - `weather_get_alerts` – official MET weather warnings (Norway, sea areas, Svalbard)
   - `weather_get_sun_moon` – sunrise, sunset, twilight, darkness and moon phase for any date
+  - `sky_get_visible_objects` – what's up tonight: planets and Messier objects, with MET's cloud forecast *
+  - `sky_get_chart` – star charts as images: horizon, whole sky, or a view through your telescope *
+  - `sky_get_events` – eclipses, oppositions, meteor showers and new moons, with clouds for the next days *
+
+  \* With the optional astronomy service `vaer-sky` (Skyfield, Starplot), included in Docker Compose.
   - `weather_assess_outdoor_activity_window` – "when is it nice outside?"
   - `weather_assess_stargazing_window` – "is tonight good for the telescope?" (darkness, moon, clouds)
   - `weather_assess_marine_trip_risk` – simple marine risk evaluation
@@ -204,6 +211,11 @@ Not implemented yet: run the HTTP transport on a trusted network only. `VAER_AUT
    * `weather_assess_stargazing_window` – Stargazing planning: darkness, sun and moon times, cloud layers
    * `weather_assess_marine_trip_risk` – Marine trip risk assessment
 
+   **Sky Tools** (with `vaer-sky`):
+   * `sky_get_visible_objects` – What's up tonight, with MET cloud forecast
+   * `sky_get_chart` – Star charts (horizon, zenith, telescope/binocular view) as images
+   * `sky_get_events` – Astronomical events, observable from the place
+
    **Places Tool:**
    * `places_resolve_name` – Resolve Norwegian place names to coordinates
 
@@ -215,11 +227,12 @@ Not implemented yet: run the HTTP transport on a trusted network only. `VAER_AUT
 .
 ├─ src/                       # TypeScript source code
 │  ├─ index.ts               # MCP server entry point
-│  ├─ tools/                 # 11 MCP tools (weather_* + places_*)
+│  ├─ tools/                 # 14 MCP tools (weather_* + places_* + sky_*)
 │  ├─ resources/             # MCP resources
 │  ├─ prompts/               # MCP prompts
 │  ├─ domain/                # Shared utilities
 │  └─ places/                # Places module
+├─ sky/                       # vaer-sky: Python astronomy service (Skyfield, Starplot)
 ├─ data/
 │  └─ places.db              # Norwegian places database (included)
 ├─ docs/                      # Documentation

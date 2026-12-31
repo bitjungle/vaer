@@ -12,6 +12,7 @@ import {
   moonIllumination,
   moonPhaseName,
   SUN_ALTITUDE,
+  findDarkWindow,
 } from './astronomy.js';
 
 const SKIEN = { lat: 59.21, lon: 9.61 };
@@ -101,5 +102,32 @@ describe('moon helpers', () => {
     [315, 'waning_crescent'],
   ])('phase %d° is %s', (phase, name) => {
     expect(moonPhaseName(phase)).toBe(name);
+  });
+});
+
+describe('findDarkWindow', () => {
+  it('finds astronomical darkness on a January evening in Skien', () => {
+    const window = findDarkWindow(SKIEN.lat, SKIEN.lon, new Date('2027-01-06T12:00:00Z'));
+    expect(window.darkness).toBe('astronomical');
+    expect(minutesApart(window.from, new Date('2027-01-06T17:18:00Z'))).toBeLessThan(6);
+    expect(minutesApart(window.to, new Date('2027-01-07T05:36:00Z'))).toBeLessThan(6);
+  });
+
+  it('starts now when it is already dark', () => {
+    const now = new Date('2027-01-06T22:00:00Z');
+    expect(findDarkWindow(SKIEN.lat, SKIEN.lon, now).from).toEqual(now);
+  });
+
+  it('falls back to civil darkness on a June night in Skien', () => {
+    // Sun reaches about -7.4° at midsummer: no nautical or astronomical darkness
+    expect(findDarkWindow(SKIEN.lat, SKIEN.lon, new Date('2027-06-20T12:00:00Z')).darkness).toBe('civil');
+  });
+
+  it('returns the hours around solar midnight under the midnight sun', () => {
+    const window = findDarkWindow(69.65, 18.96, new Date('2027-06-20T12:00:00Z'));
+    expect(window.darkness).toBe('none');
+    expect((window.to.getTime() - window.from.getTime()) / 3600000).toBe(4);
+    // Solar midnight in Tromsø is about 22:45 UTC
+    expect(window.from.getUTCHours()).toBeGreaterThanOrEqual(20);
   });
 });

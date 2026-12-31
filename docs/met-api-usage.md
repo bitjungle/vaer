@@ -58,6 +58,12 @@ Earlier docs listed `extremesforecast`, `lightning`, `probabilityforecast` and `
 
 ---
 
+## Beyond MET: computed astronomy
+
+The optional `vaer-sky` service adds what MET doesn't offer, computed locally rather than fetched: positions of planets, the Moon and Messier objects (Skyfield with the JPL DE440s ephemeris), astronomical events, and star charts (Starplot with the OpenNGC and Big Sky catalogs). These are calculations from public ephemerides and catalogs, not live outside data, so they fit the MET focus; MET's own Sunrise API is the same kind of computation. The sky tools always combine them with MET's cloud forecast where it reaches.
+
+---
+
 ## What MET does not provide
 
 Gaps that matter to amateur astronomers. Filling them would need sources other than MET, which is a project decision, not a technical one:

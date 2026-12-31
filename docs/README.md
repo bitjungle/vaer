@@ -12,6 +12,7 @@ Choose a guide based on what you want to do:
 
 | Guide | Audience | Description |
 |-------|----------|-------------|
+| [User Guide](../README-user.md) | Users | What you can ask VÆR, with example questions |
 | [Getting Started](getting-started.md) | Deployers | Deploy VÆR with Docker Compose |
 | [Development](development.md) | Developers | Local setup, testing, contributing |
 | [Design](design.md) | Architects | Architecture, API schemas, tool specs |
