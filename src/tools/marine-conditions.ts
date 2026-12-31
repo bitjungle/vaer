@@ -17,6 +17,12 @@ import {
   LanguageSchema,
   type Coordinate,
 } from '../domain/schemas/common.js';
+import {
+  resolveTimeWindow,
+  isWithinTimeWindow,
+  createNoDataInWindowError,
+  type ResolvedTimeWindow,
+} from '../domain/time-window.js';
 
 /**
  * Vessel type for risk assessment
@@ -192,19 +198,14 @@ function assessRiskLevel(
  */
 function transformMetResponse(
   metResponse: MetOceanforecastResponse,
-  timeWindow: { from: string; to: string },
+  timeWindow: ResolvedTimeWindow,
   vesselType: VesselTypeType
 ): MarineConditionsPoint[] {
   const points: MarineConditionsPoint[] = [];
 
-  const fromTime = new Date(timeWindow.from);
-  const toTime = new Date(timeWindow.to);
-
   for (const entry of metResponse.properties.timeseries) {
-    const time = new Date(entry.time);
-
     // Filter by time window
-    if (time < fromTime || time > toTime) continue;
+    if (!isWithinTimeWindow(entry.time, timeWindow)) continue;
 
     const details = entry.data.instant.details;
 
@@ -265,36 +266,6 @@ function generateSummary(
 }
 
 /**
- * Resolve time window with defaults
- */
-function resolveTimeWindow(
-  timeWindow?: { preset?: string; from?: string; to?: string }
-): { from: string; to: string } {
-  const now = new Date();
-
-  if (!timeWindow || !timeWindow.preset) {
-    // Default: next 48 hours
-    const to = new Date(now.getTime() + 48 * 60 * 60 * 1000);
-    return { from: now.toISOString(), to: to.toISOString() };
-  }
-
-  switch (timeWindow.preset) {
-    case 'next_24h': {
-      const to = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-      return { from: now.toISOString(), to: to.toISOString() };
-    }
-    case 'next_48h': {
-      const to = new Date(now.getTime() + 48 * 60 * 60 * 1000);
-      return { from: now.toISOString(), to: to.toISOString() };
-    }
-    default:
-      // Default to 48h
-      const to = new Date(now.getTime() + 48 * 60 * 60 * 1000);
-      return { from: now.toISOString(), to: to.toISOString() };
-  }
-}
-
-/**
  * Marine Conditions Tool Handler
  */
 export async function handleMarineConditions(
@@ -332,6 +303,16 @@ export async function handleMarineConditions(
 
     // Transform response
     const hours = transformMetResponse(response.data, timeWindow, input.vesselType);
+
+    if (hours.length === 0) {
+      const series = response.data.properties.timeseries;
+      throw createNoDataInWindowError(
+        timeWindow,
+        series.length > 0
+          ? { from: series[0].time, to: series[series.length - 1].time }
+          : undefined
+      );
+    }
 
     // Build structured output
     const sourceMetadata = buildSourceMetadata(

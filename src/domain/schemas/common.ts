@@ -51,16 +51,18 @@ export const TimeWindowSchema = z
       .describe('Kind of time window'),
     from: z
       .string()
-      .datetime()
+      .datetime({ offset: true })
       .optional()
-      .describe('Start time (ISO 8601)'),
+      .describe(
+        'Start time (ISO 8601, Z or UTC offset). Only from: window is from + 48 h.'
+      ),
     to: z
       .string()
-      .datetime()
+      .datetime({ offset: true })
       .optional()
-      .describe('End time (ISO 8601)'),
+      .describe('End time (ISO 8601, Z or UTC offset). Only to: window is now to to.'),
     preset: TimeWindowPreset.optional().describe(
-      'Preset time window (next_24h, next_48h, next_7d, full_available)'
+      'Preset time window starting now (next_24h, next_48h, next_7d, full_available). Ignored if from or to is given.'
     ),
   })
   .optional();

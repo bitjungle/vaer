@@ -15,9 +15,13 @@ import {
   TimeWindowSchema,
   LanguageSchema,
   type Coordinate,
-  type TimeWindow,
-  type TimeWindowPresetType,
 } from '../domain/schemas/common.js';
+import {
+  resolveTimeWindow,
+  isWithinTimeWindow,
+  createNoDataInWindowError,
+  type ResolvedTimeWindow,
+} from '../domain/time-window.js';
 
 /**
  * Tool input schema
@@ -145,64 +149,19 @@ interface MetLocationForecastResponse {
 }
 
 /**
- * Resolve time window preset to absolute times
- */
-function resolveTimeWindow(
-  timeWindow: TimeWindow | undefined
-): { from: string; to: string } {
-  const now = new Date();
-
-  if (!timeWindow || !timeWindow.preset) {
-    // Default: next 48 hours
-    const from = now.toISOString();
-    const to = new Date(now.getTime() + 48 * 60 * 60 * 1000).toISOString();
-    return { from, to };
-  }
-
-  const preset = timeWindow.preset;
-  const from = now.toISOString();
-
-  let hours: number;
-  switch (preset as TimeWindowPresetType) {
-    case 'next_24h':
-      hours = 24;
-      break;
-    case 'next_48h':
-      hours = 48;
-      break;
-    case 'next_7d':
-      hours = 7 * 24;
-      break;
-    case 'full_available':
-      hours = 10 * 24; // MET provides ~10 days
-      break;
-    default:
-      hours = 48;
-  }
-
-  const to = new Date(now.getTime() + hours * 60 * 60 * 1000).toISOString();
-  return { from, to };
-}
-
-/**
  * Transform MET API response to normalized weather points
  */
 function transformMetResponse(
   metResponse: MetLocationForecastResponse,
-  timeWindow: { from: string; to: string },
+  timeWindow: ResolvedTimeWindow,
   resolution: 'hourly' | '3-hourly',
   includeProbabilistic: boolean
 ): WeatherPoint[] {
-  const fromTime = new Date(timeWindow.from);
-  const toTime = new Date(timeWindow.to);
-
   const points: WeatherPoint[] = [];
 
   for (const entry of metResponse.properties.timeseries) {
-    const time = new Date(entry.time);
-
     // Filter by time window
-    if (time < fromTime || time > toTime) {
+    if (!isWithinTimeWindow(entry.time, timeWindow)) {
       continue;
     }
 
@@ -328,6 +287,16 @@ export async function handleLocationForecast(
       input.resolution,
       input.includeProbabilistic
     );
+
+    if (hours.length === 0) {
+      const series = response.data.properties.timeseries;
+      throw createNoDataInWindowError(
+        timeWindow,
+        series.length > 0
+          ? { from: series[0].time, to: series[series.length - 1].time }
+          : undefined
+      );
+    }
 
     // Build source metadata
     const sourceMetadata = buildSourceMetadata(

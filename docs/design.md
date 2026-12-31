@@ -166,8 +166,15 @@ Both transports MUST expose identical capabilities.
 * **Coordinate**: `{ lat: number; lon: number; altitude?: number }`
 * **TimeWindow**:
 
-  * `kind: "absolute" | "relative"`
-  * `from` / `to` ISO timestamps, or relative (e.g. `"next_48h"`).
+  * `kind: "absolute" | "relative"` (informational)
+  * `from` / `to` ISO 8601 timestamps with `Z` or a UTC offset, or a `preset` (`next_24h`, `next_48h`, `next_7d`, `full_available`) starting now.
+  * Resolved by `resolveTimeWindow()` in `src/domain/time-window.ts`, shared by all tools:
+    * `from`/`to` take precedence over `preset`
+    * Only `from`: from → from + 48 h. Only `to`: now → to
+    * Nothing given: now → now + 48 h
+    * `to` not after `from` → `INVALID_INPUT`
+  * Tools return the data points inside the window. If none exist (window in the past or beyond the forecast range), they return `INVALID_INPUT` with the available range.
+  * The resolved window (UTC, `Z`) is echoed in the response's `timeWindow`.
 * **WeatherPoint** (hourly):
 
   * `time`

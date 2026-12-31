@@ -10,6 +10,7 @@ import { buildToolResponse, buildErrorResponse } from '../domain/response-builde
 import { createWeatherError } from '../domain/error-handler.js';
 import { logger } from '../domain/logger.js';
 import { TimeWindowSchema, LanguageSchema } from '../domain/schemas/common.js';
+import { resolveTimeWindow } from '../domain/time-window.js';
 import {
   handleMarineConditions,
   type MarineConditionsInput,
@@ -237,6 +238,9 @@ export async function handleAssessMarineTrip(
       vesselType: input.vesselType,
     });
 
+    // Resolve once so every waypoint uses the same window
+    const timeWindow = resolveTimeWindow(input.timeWindow);
+
     // Sample waypoints if route is long
     const sampledWaypoints = sampleWaypoints(input.route, 5);
 
@@ -253,7 +257,7 @@ export async function handleAssessMarineTrip(
       const marineInput: MarineConditionsInput = {
         location: { lat: waypoint.lat, lon: waypoint.lon },
         vesselType: input.vesselType,
-        timeWindow: input.timeWindow,
+        timeWindow,
         language: input.language,
       };
 
@@ -321,12 +325,7 @@ export async function handleAssessMarineTrip(
     const output: AssessMarineTripOutput = {
       route: input.route,
       vesselType: input.vesselType,
-      timeWindow: {
-        from: waypointAssessments[0]?.hours_assessed
-          ? new Date().toISOString()
-          : new Date().toISOString(),
-        to: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
-      },
+      timeWindow,
       overall_risk: overallRisk,
       waypoint_assessments: waypointAssessments,
       hotspots: allHotspots,

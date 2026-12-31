@@ -17,6 +17,12 @@ import {
   LanguageSchema,
   type Coordinate,
 } from '../domain/schemas/common.js';
+import {
+  resolveTimeWindow,
+  isWithinTimeWindow,
+  createNoDataInWindowError,
+  type ResolvedTimeWindow,
+} from '../domain/time-window.js';
 
 /**
  * AQI (Air Quality Index) categories
@@ -113,7 +119,10 @@ export type AirQualityOutput = z.infer<typeof AirQualityOutputSchema>;
  * MET API Air Quality response types
  */
 interface MetAirQualityData {
-  time: string;
+  // Hourly entries have from === to. MET also adds a daily summary entry
+  // spanning a whole local day (from !== to).
+  from: string;
+  to: string;
   variables: {
     AQI?: {
       value: number;
@@ -212,19 +221,16 @@ function generateAdvice(category: AQICategoryType): string {
  */
 function transformMetResponse(
   metResponse: MetAirQualityResponse,
-  timeWindow?: { from: string; to: string }
+  timeWindow: ResolvedTimeWindow
 ): AirQualityPoint[] {
   const points: AirQualityPoint[] = [];
 
-  const fromTime = timeWindow ? new Date(timeWindow.from) : undefined;
-  const toTime = timeWindow ? new Date(timeWindow.to) : undefined;
-
   for (const entry of metResponse.data.time) {
-    const time = new Date(entry.time);
+    // Skip the daily summary entry; only hourly entries are returned
+    if (entry.from !== entry.to) continue;
 
-    // Filter by time window if provided
-    if (fromTime && time < fromTime) continue;
-    if (toTime && time > toTime) continue;
+    // Filter by time window
+    if (!isWithinTimeWindow(entry.from, timeWindow)) continue;
 
     const aqiNumeric = entry.variables.AQI?.value;
     if (aqiNumeric === undefined) continue;
@@ -233,7 +239,7 @@ function transformMetResponse(
     const dominantPollutant = getDominantPollutant(entry.variables);
 
     const point: AirQualityPoint = {
-      time: entry.time,
+      time: entry.from,
       aqi: category,
       aqi_numeric: aqiNumeric,
       dominant_pollutant: dominantPollutant,
@@ -325,20 +331,26 @@ export async function handleAirQuality(
       params.append('areaclass', input.areaClass);
     }
 
+    // Resolve time window
+    const timeWindow = resolveTimeWindow(input.timeWindow);
+
     const path = `/weatherapi/airqualityforecast/0.1/?${params.toString()}`;
 
     // Call MET API via proxy
     const response = await proxyClient.fetch<MetAirQualityResponse>(path);
 
-    // Resolve time window
-    const now = new Date();
-    const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-    const timeWindow = input.timeWindow?.preset
-      ? { from: now.toISOString(), to: tomorrow.toISOString() }
-      : undefined;
-
     // Transform response
     const hours = transformMetResponse(response.data, timeWindow);
+
+    if (hours.length === 0) {
+      const hourly = response.data.data.time.filter((e) => e.from === e.to);
+      throw createNoDataInWindowError(
+        timeWindow,
+        hourly.length > 0
+          ? { from: hourly[0].from, to: hourly[hourly.length - 1].from }
+          : undefined
+      );
+    }
 
     // Build structured output
     const sourceMetadata = buildSourceMetadata(
@@ -359,10 +371,7 @@ export async function handleAirQuality(
         lat: input.location.lat,
         lon: input.location.lon,
       },
-      timeWindow: timeWindow ?? {
-        from: now.toISOString(),
-        to: tomorrow.toISOString(),
-      },
+      timeWindow,
       hours,
     };
 
