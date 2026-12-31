@@ -505,7 +505,7 @@ Official MET Norway weather warnings for a position.
 
 **In assessments**
 
-* `weather_assess_outdoor_activity_window` and `weather_assess_stargazing_window` add warnings that overlap their window (`alerts`, compact form) and list them in the summary. Best effort: outside the MetAlerts area nothing is fetched, and if MET is unavailable the assessment still returns, with a note.
+* `weather_assess_outdoor_activity_window`, `weather_assess_stargazing_window` and `weather_assess_marine_trip_risk` add warnings that overlap their window (`alerts`, compact form) and list them in the summary. Best effort: outside the MetAlerts area nothing is fetched, and if MET is unavailable the assessment still returns, with a note.
 
 ---
 
@@ -607,9 +607,10 @@ Opinionated risk assessment for simple marine trips.
 
 **Behavior**
 
-* Calls `get_marine_conditions` at key points along route.
+* Calls `get_marine_conditions` at key points along route (up to 5 sampled waypoints).
 * Computes global risk levels (low/medium/high) + location/time hotspots.
-* Outputs structured risk report.
+* Fetches MET warnings (MetAlerts) at the start and end of the route for the window, deduplicated. Orange warnings raise the overall risk to at least `caution`, red to at least `dangerous`; the recommendation names the warnings.
+* Outputs structured risk report, with `alerts` (compact) and warnings in the summary.
 
 ---
 

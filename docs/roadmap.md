@@ -38,14 +38,13 @@ Priorities below follow from that, and from what MET actually offers. See [MET A
 | `weather_get_alerts` (MetAlerts 2.0); warnings in the outdoor and stargazing assessments | #8 |
 | `weather_get_sun_moon`: sun, twilight, darkness and moon for any date, up to 31 days | #9 |
 | Location forecast: precipitation and thunder probability, UV, "feels like", pressure; thunder risk in the outdoor assessment | #9 |
+| MET warnings in the marine trip assessment (orange/red raise the trip risk) | #9 |
 
 ---
 
 ## P0: Next Up
 
-### 1. Warnings for Marine Trips
-
-Add MetAlerts to `weather_assess_marine_trip_risk` (gale and storm surge warnings along the route). Reuses `fetchAlertsForAssessment`.
+All P0 items so far are done (see the table above). The strongest candidates to promote from P1 are current cloud cover from satellite (4) and astronomy workflow polish (5).
 
 ---
 

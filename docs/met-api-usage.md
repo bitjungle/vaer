@@ -27,7 +27,7 @@ VÆR serves two audiences:
 | **Nowcast 2.0** | `weather_get_nowcast` | Precipitation rate and intensity, temperature, symbol | Wind, gusts, humidity, UV index, apparent temperature |
 | **Airqualityforecast 0.1** | `weather_get_air_quality` | AQI, PM2.5, PM10, NO₂, O₃ (hourly entries; the daily summary entry is skipped) | Daily summary entry |
 | **Oceanforecast 2.0** | `weather_get_marine_conditions`, `weather_assess_marine_trip_risk` | Wave height and direction, water temperature, current speed and direction | Nothing |
-| **MetAlerts 2.0** (`current.json`) | `weather_get_alerts`; warnings also shown in `weather_assess_outdoor_activity_window` and `weather_assess_stargazing_window` | Event, awareness level, severity, certainty, area, validity, description, instruction, consequences, trigger level, link | Polygon geometry (not useful in text answers); `all.json`/archive for past warnings |
+| **MetAlerts 2.0** (`current.json`) | `weather_get_alerts`; warnings also shown in `weather_assess_outdoor_activity_window`, `weather_assess_stargazing_window` and `weather_assess_marine_trip_risk` | Event, awareness level, severity, certainty, area, validity, description, instruction, consequences, trigger level, link | Polygon geometry (not useful in text answers); `all.json`/archive for past warnings |
 | **Sunrise 3.0** (`moon`) | `weather_get_sun_moon`, `weather_assess_stargazing_window` | Moonrise, moonset, phase (one call per date, paced) | `sun` endpoint (sun position is computed locally, see below); moon elevation and azimuth |
 | **Frost** (separate service) | `weather_get_recent_observations` | Temperature, wind, precipitation, humidity, pressure | Other elements; history beyond 7 days |
 

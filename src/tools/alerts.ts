@@ -164,7 +164,9 @@ export async function fetchAlerts(
 }
 
 /** One line per warning, for summaries */
-export function describeAlert(alert: WeatherAlert): string {
+export function describeAlert(
+  alert: Pick<WeatherAlert, 'event_name' | 'awareness_level' | 'valid_from' | 'valid_to' | 'area'>
+): string {
   return `${alert.event_name} (${alert.awareness_level}) ${alert.valid_from} to ${alert.valid_to}: ${alert.area}`;
 }
 

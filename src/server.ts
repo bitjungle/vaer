@@ -348,7 +348,7 @@ export function createMcpServer(config: ServerConfig): McpServer {
     'weather_assess_marine_trip_risk',
     {
       description:
-        'Assess risk for marine trips along a route. Evaluates marine conditions at multiple waypoints, identifies risk hotspots, and provides overall trip risk assessment with recommendations. Supports different vessel types.',
+        'Assess risk for marine trips along a route. Evaluates marine conditions at multiple waypoints, identifies risk hotspots, includes official MET weather warnings (e.g. gale) for the route, and provides overall trip risk assessment with recommendations. Supports different vessel types.',
       inputSchema: AssessMarineTripInputSchema,
     },
     wrapTool('weather_assess_marine_trip_risk', async (args: unknown) => {
