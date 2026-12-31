@@ -26,6 +26,22 @@ VÆR provides **quality data from MET** to two audiences:
 
 Which MET products and fields serve these goals, and which are unused or unavailable, is tracked in [MET API Usage](met-api-usage.md).
 
+### 1.1b Geographic Focus
+
+VÆR follows MET's focus: **Norway and the Nordic region**. The server makes this explicit to the model in three layers, rather than relying on it to know MET's coverage:
+
+1. **Server instructions** (`src/server-instructions.ts`, sent in the MCP `initialize` result): purpose, which tools cover which area, how to combine tools, UTC times, attribution.
+2. **Tool descriptions** state each tool's coverage. This matters most, since every client shows descriptions to the model, while not all clients use server instructions.
+3. **Responses:** tools limited to an area return `OUT_OF_COVERAGE` outside it. Worldwide tools built on Locationforecast (`weather_get_location_forecast`, the outdoor and stargazing assessments) add a note outside the Nordic region (`globalModelNote()`), where MET uses a coarser global model instead of its high-resolution Nordic model.
+
+| Coverage | Tools |
+|---|---|
+| Norway | `places_resolve_name`, `weather_get_air_quality`, `weather_get_alerts` (+ sea areas, Svalbard), `weather_get_recent_observations` (stations in Norway and Svalbard) |
+| Coastal Norway | `weather_get_marine_conditions`, `weather_assess_marine_trip_risk` |
+| Nordic region | `weather_get_nowcast` |
+| Worldwide, best in the Nordic region | `weather_get_location_forecast`, `weather_assess_outdoor_activity_window`, `weather_assess_stargazing_window` |
+| Worldwide, same accuracy everywhere | `weather_get_sun_moon` |
+
 ### 1.2 Non-Goals
 
 * Not a full clone of all `api.met.no` endpoints; aviation and specialist products are out of scope.

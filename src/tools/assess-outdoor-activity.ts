@@ -120,6 +120,7 @@ export const AssessOutdoorActivityOutputSchema = z.object({
     .optional()
     .describe('MET weather warnings overlapping the window (Norway, sea areas, Svalbard)'),
   alerts_note: z.string().optional(),
+  notes: z.array(z.string()).optional(),
   summary: z.string(),
 });
 
@@ -467,9 +468,11 @@ export async function handleAssessOutdoorActivity(
       bestWindows,
       alerts: warnings.alerts,
       alerts_note: warnings.note,
+      notes: forecastOutput.notes,
       summary: [
         generateSummary(input.activity, slots, bestWindows),
         ...warnings.summaryLines,
+        ...(forecastOutput.notes ?? []),
       ].join('\n'),
     };
 

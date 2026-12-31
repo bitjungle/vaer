@@ -92,6 +92,7 @@ import {
 } from './tools/recent-observations.js';
 import { AlertsInputSchema, handleGetAlerts } from './tools/alerts.js';
 import { SunMoonInputSchema, handleSunMoon } from './tools/sun-moon.js';
+import { SERVER_INSTRUCTIONS } from './server-instructions.js';
 import {
   AssessOutdoorActivityInputSchema,
   handleAssessOutdoorActivity,
@@ -132,6 +133,7 @@ export function createMcpServer(config: ServerConfig): McpServer {
         resources: {},
         prompts: {},
       },
+      instructions: SERVER_INSTRUCTIONS,
     }
   );
 
@@ -212,7 +214,7 @@ export function createMcpServer(config: ServerConfig): McpServer {
     'weather_get_location_forecast',
     {
       description:
-        'Get weather forecast for any location on Earth using MET Norway Locationforecast API. Returns hourly weather data including temperature and "feels like" temperature, wind and gusts, precipitation with its likely range and probability, thunder probability, humidity and dew point, air pressure, UV index, total cloud cover plus low/medium/high cloud layers, fog, and conditions. Hourly for about 2.5 days, then 6-hourly up to about 10 days.',
+        'Get weather forecast from MET Norway Locationforecast: worldwide, best quality in the Nordic region (coarser global model elsewhere; the response then says so). Returns hourly weather data including temperature and "feels like" temperature, wind and gusts, precipitation with its likely range and probability, thunder probability, humidity and dew point, air pressure, UV index, total cloud cover plus low/medium/high cloud layers, fog, and conditions. Hourly for about 2.5 days, then 6-hourly up to about 10 days.',
       inputSchema: LocationForecastInputSchema,
     },
     wrapTool('weather_get_location_forecast', async (args: unknown) => {
@@ -257,7 +259,7 @@ export function createMcpServer(config: ServerConfig): McpServer {
     'weather_get_marine_conditions',
     {
       description:
-        'Get marine weather conditions for coastal Norwegian locations using MET Norway Oceanforecast API. Returns wave height, water temperature, currents, and risk assessment for different vessel types.',
+        'Get marine weather conditions for coastal Norway only (Oslo Fjord and Western Norway) using MET Norway Oceanforecast API. Returns wave height, water temperature, currents, and risk assessment for different vessel types.',
       inputSchema: MarineConditionsInputSchema,
     },
     wrapTool('weather_get_marine_conditions', async (args: unknown) => {
@@ -272,7 +274,7 @@ export function createMcpServer(config: ServerConfig): McpServer {
     'weather_get_recent_observations',
     {
       description:
-        'Get recent observed weather data from MET Norway Frost API. Returns actual measurements from weather stations including temperature, wind, precipitation, and more. Supports both station ID and coordinate-based queries.',
+        'Get recent observed weather data from MET Norway Frost API (weather stations in Norway and Svalbard). Returns actual measurements from weather stations including temperature, wind, precipitation, and more. Supports both station ID and coordinate-based queries.',
       inputSchema: RecentObservationsInputSchema,
     },
     wrapTool('weather_get_recent_observations', async (args: unknown) => {
@@ -302,7 +304,7 @@ export function createMcpServer(config: ServerConfig): McpServer {
     'weather_get_sun_moon',
     {
       description:
-        'Get sun and moon data for any place and dates (up to 31 days, any year), beyond the weather forecast range: sunrise, sunset, day length, civil/nautical/astronomical twilight, the astronomical darkness of each night and how many of its hours are moon-free, moonrise, moonset, moon phase and illumination, plus dates of new moon, first quarter, full moon and last quarter. Use for planning dark-sky observing around the new moon, or daylight questions. Times are UTC. Use places_resolve_name first for place names.',
+        'Get sun and moon data for any place in the world and dates (up to 31 days, any year), beyond the weather forecast range: sunrise, sunset, day length, civil/nautical/astronomical twilight, the astronomical darkness of each night and how many of its hours are moon-free, moonrise, moonset, moon phase and illumination, plus dates of new moon, first quarter, full moon and last quarter. Use for planning dark-sky observing around the new moon, or daylight questions. Times are UTC. Use places_resolve_name first for place names.',
       inputSchema: SunMoonInputSchema,
     },
     wrapTool('weather_get_sun_moon', async (args: unknown) => {
@@ -318,7 +320,7 @@ export function createMcpServer(config: ServerConfig): McpServer {
     'weather_assess_outdoor_activity_window',
     {
       description:
-        'Assess weather conditions for outdoor activities. Scores each hour based on activity-specific thresholds (temperature, wind, precipitation) and identifies best time windows. Supports running, cycling, hiking, kids playground, commuting, or custom preferences.',
+        'Assess weather conditions for outdoor activities (worldwide, best quality in the Nordic region; includes MET warnings in Norway). Scores each hour based on activity-specific thresholds (temperature, wind, precipitation) and identifies best time windows. Supports running, cycling, hiking, kids playground, commuting, or custom preferences.',
       inputSchema: AssessOutdoorActivityInputSchema,
     },
     wrapTool('weather_assess_outdoor_activity_window', async (args: unknown) => {
@@ -333,7 +335,7 @@ export function createMcpServer(config: ServerConfig): McpServer {
     'weather_assess_stargazing_window',
     {
       description:
-        'Assess conditions for stargazing or telescope observing at a location. For each night: sunset, sunrise, astronomical darkness (dusk/dawn), moonrise, moonset, moon phase and illumination. Rates each dark hour (excellent/good/fair/poor) from cloud cover (incl. high cloud), fog, moonlight, darkness and wind, flags dew risk on optics, and lists the best windows. Target deep_sky (needs full darkness, no moon) or planets_moon. Times are UTC. Use places_resolve_name first for place names.',
+        'Assess conditions for stargazing or telescope observing at a location (worldwide, best quality in the Nordic region; includes MET warnings in Norway). For each night: sunset, sunrise, astronomical darkness (dusk/dawn), moonrise, moonset, moon phase and illumination. Rates each dark hour (excellent/good/fair/poor) from cloud cover (incl. high cloud), fog, moonlight, darkness and wind, flags dew risk on optics, and lists the best windows. Target deep_sky (needs full darkness, no moon) or planets_moon. Times are UTC. Use places_resolve_name first for place names.',
       inputSchema: AssessStargazingInputSchema,
     },
     wrapTool('weather_assess_stargazing_window', async (args: unknown) => {
@@ -348,7 +350,7 @@ export function createMcpServer(config: ServerConfig): McpServer {
     'weather_assess_marine_trip_risk',
     {
       description:
-        'Assess risk for marine trips along a route. Evaluates marine conditions at multiple waypoints, identifies risk hotspots, includes official MET weather warnings (e.g. gale) for the route, and provides overall trip risk assessment with recommendations. Supports different vessel types.',
+        'Assess risk for marine trips along a route in coastal Norway (Oslo Fjord and Western Norway). Evaluates marine conditions at multiple waypoints, identifies risk hotspots, includes official MET weather warnings (e.g. gale) for the route, and provides overall trip risk assessment with recommendations. Supports different vessel types.',
       inputSchema: AssessMarineTripInputSchema,
     },
     wrapTool('weather_assess_marine_trip_risk', async (args: unknown) => {

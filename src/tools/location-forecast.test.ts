@@ -10,6 +10,7 @@ import {
   type WeatherPoint,
 } from './location-forecast.js';
 import type { ProxyClient } from '../domain/proxy-client.js';
+import { globalModelNote } from '../domain/coverage-validator.js';
 
 // One hourly entry (all fields) and one later 6-hourly entry, which in
 // MET's data has no fog or gusts
@@ -162,6 +163,26 @@ describe('handleLocationForecast field mapping', () => {
     const [hour] = await run({ includeProbabilistic: true });
     expect(hour.air_temperature_p10).toBe(-4.1);
     expect(hour.air_temperature_p90).toBe(-2.0);
+  });
+
+  it('adds no model note inside the Nordic region', async () => {
+    const input = LocationForecastInputSchema.parse({
+      location: { lat: 59.21, lon: 9.61 },
+      timeWindow: { from: '2027-01-01T00:00:00Z', to: '2027-01-06T00:00:00Z' },
+    });
+    const result = await handleLocationForecast(input, stubProxyClient);
+    expect((result.structuredContent as { notes?: string[] }).notes).toBeUndefined();
+  });
+
+  it('notes the coarser global model outside the Nordic region', async () => {
+    const input = LocationForecastInputSchema.parse({
+      location: { lat: 48.85, lon: 2.35 },
+      timeWindow: { from: '2027-01-01T00:00:00Z', to: '2027-01-06T00:00:00Z' },
+    });
+    const result = await handleLocationForecast(input, stubProxyClient);
+    const notes = (result.structuredContent as { notes?: string[] }).notes;
+    expect(notes).toEqual([globalModelNote(48.85, 2.35)]);
+    expect((result.content[0] as { text: string }).text).toContain('Outside the Nordic region');
   });
 
   it('omits percentiles by default', async () => {

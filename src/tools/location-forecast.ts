@@ -9,6 +9,7 @@ import { ProxyClient } from '../domain/proxy-client.js';
 import { buildSourceMetadata } from '../domain/attribution.js';
 import { buildToolResponse, buildErrorResponse } from '../domain/response-builder.js';
 import { createWeatherError } from '../domain/error-handler.js';
+import { globalModelNote } from '../domain/coverage-validator.js';
 import { logger } from '../domain/logger.js';
 import {
   CoordinateSchema,
@@ -149,6 +150,10 @@ export const LocationForecastOutputSchema = z.object({
     to: z.string().datetime(),
   }),
   hours: z.array(WeatherPointSchema),
+  notes: z
+    .array(z.string())
+    .optional()
+    .describe('E.g. that the location is outside the Nordic region (coarser global model)'),
 });
 
 export type LocationForecastOutput = z.infer<
@@ -402,6 +407,9 @@ export async function handleLocationForecast(
       );
     }
 
+    // Forecast quality depends on the region
+    const modelNote = globalModelNote(input.location.lat, input.location.lon);
+
     // Build source metadata
     const sourceMetadata = buildSourceMetadata(
       'Locationforecast 2.0',
@@ -426,10 +434,13 @@ export async function handleLocationForecast(
       },
       timeWindow,
       hours,
+      notes: modelNote ? [modelNote] : undefined,
     };
 
     // Generate text summary
-    const summary = generateSummary(input.location, timeWindow, hours);
+    const summary = [generateSummary(input.location, timeWindow, hours), modelNote]
+      .filter(Boolean)
+      .join('\n');
 
     logger.info('Location forecast tool completed', {
       location: input.location,

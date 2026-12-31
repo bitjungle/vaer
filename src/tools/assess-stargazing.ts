@@ -319,6 +319,7 @@ export async function handleAssessStargazing(
     const forecast = forecastResult.structuredContent as {
       source: { cached: boolean; ageSeconds?: number };
       hours: WeatherPoint[];
+      notes?: string[];
     };
 
     // Nights run from local solar noon to the next solar noon
@@ -446,6 +447,7 @@ export async function handleAssessStargazing(
         i > 0 && new Date(h.time).getTime() - new Date(forecast.hours[i - 1].time).getTime() > HOUR_MS
     );
     if (warnings.note) notes.push(warnings.note);
+    notes.push(...(forecast.notes ?? []));
     if (hasCoarseData) {
       notes.push(
         'Beyond about 2.5 days the forecast is 6-hourly, so only some dark hours are rated and fog and gusts are not available.'
@@ -473,6 +475,7 @@ export async function handleAssessStargazing(
       summary: [
         generateSummary(input.target, nights, bestWindows),
         ...warnings.summaryLines,
+        ...(forecast.notes ?? []),
       ].join('\n'),
     };
 
