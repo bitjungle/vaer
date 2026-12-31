@@ -5,7 +5,8 @@
  * - Locationforecast: Global
  * - Nowcast: Nordic region (roughly 55-72°N, 4-32°E)
  * - Air Quality: Norway only (roughly 58-71°N, 4-31°E)
- * - Gribfiles (marine): Coastal Norway (Oslo fjord + Western Norway)
+ * - Oceanforecast (marine): Coastal Norway (Oslo fjord + Western Norway)
+ * - MetAlerts (warnings): Norway, Norwegian sea areas and Svalbard
  */
 
 /**
@@ -65,6 +66,21 @@ export function isCoastalNorway(lat: number, lon: number): boolean {
     lat >= 58 && lat <= 63 && lon >= 4.5 && lon <= 8;
 
   return isOsloFjord || isWesternCoast;
+}
+
+/**
+ * Check if coordinates are within the MetAlerts area (for weather warnings)
+ *
+ * MET issues warnings for mainland Norway, Norwegian sea areas and Svalbard.
+ * This generous bounding box (56-82 N, 0-35 E) rejects places that are
+ * clearly outside, so "no warnings" is never reported for an uncovered area.
+ *
+ * @param lat - Latitude in degrees
+ * @param lon - Longitude in degrees
+ * @returns True if location is within the MetAlerts area
+ */
+export function isMetAlertsArea(lat: number, lon: number): boolean {
+  return lat >= 56 && lat <= 82 && lon >= 0 && lon <= 35;
 }
 
 /**

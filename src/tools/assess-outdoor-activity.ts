@@ -18,6 +18,7 @@ import {
   handleLocationForecast,
   type LocationForecastInput,
 } from './location-forecast.js';
+import { AssessmentAlertSchema, fetchAlertsForAssessment } from './alerts.js';
 
 /**
  * Activity types with predefined thresholds
@@ -111,6 +112,11 @@ export const AssessOutdoorActivityOutputSchema = z.object({
       duration_hours: z.number(),
     })
   ),
+  alerts: z
+    .array(AssessmentAlertSchema)
+    .optional()
+    .describe('MET weather warnings overlapping the window (Norway, sea areas, Svalbard)'),
+  alerts_note: z.string().optional(),
   summary: z.string(),
 });
 
@@ -422,6 +428,14 @@ export async function handleAssessOutdoorActivity(
     // Identify best windows
     const bestWindows = identifyBestWindows(slots);
 
+    // Official warnings for the same period (best effort)
+    const warnings = await fetchAlertsForAssessment(
+      input.location,
+      input.language,
+      proxyClient,
+      forecastOutput.timeWindow
+    );
+
     // Build output
     const output: AssessOutdoorActivityOutput = {
       location: {
@@ -432,7 +446,12 @@ export async function handleAssessOutdoorActivity(
       timeWindow: forecastOutput.timeWindow,
       slots,
       bestWindows,
-      summary: generateSummary(input.activity, slots, bestWindows),
+      alerts: warnings.alerts,
+      alerts_note: warnings.note,
+      summary: [
+        generateSummary(input.activity, slots, bestWindows),
+        ...warnings.summaryLines,
+      ].join('\n'),
     };
 
     logger.info('Assess outdoor activity tool completed', {

@@ -90,6 +90,7 @@ import {
   RecentObservationsInputSchema,
   handleRecentObservations,
 } from './tools/recent-observations.js';
+import { AlertsInputSchema, handleGetAlerts } from './tools/alerts.js';
 import {
   AssessOutdoorActivityInputSchema,
   handleAssessOutdoorActivity,
@@ -280,6 +281,21 @@ export function createMcpServer(config: ServerConfig): McpServer {
   );
 
   logger.debug('Registered recent observations tool');
+
+  server.registerTool(
+    'weather_get_alerts',
+    {
+      description:
+        'Get official MET Norway weather warnings (MetAlerts) for a location in Norway, Norwegian sea areas or Svalbard: e.g. wind/gale, snow, ice, rain and flooding, avalanche danger, storm surge, forest fire danger. Returns event, awareness level (yellow/orange/red), validity period, affected area, description, instructions and consequences, most serious first. Optional timeWindow limits to warnings valid in that period. Use places_resolve_name first for place names.',
+      inputSchema: AlertsInputSchema,
+    },
+    wrapTool('weather_get_alerts', async (args: unknown) => {
+      const input = AlertsInputSchema.parse(args);
+      return handleGetAlerts(input, proxyClient);
+    })
+  );
+
+  logger.debug('Registered weather alerts tool');
 
   // Register service tools
   server.registerTool(

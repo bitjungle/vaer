@@ -57,6 +57,15 @@ const PRODUCTS: Product[] = [
     documentation: 'https://api.met.no/weatherapi/oceanforecast/2.0/documentation',
   },
   {
+    name: 'MetAlerts',
+    version: '2.0',
+    coverage: 'Norway, Norwegian sea areas and Svalbard',
+    description:
+      'Official weather warnings (e.g. gale, snow, ice, flooding, avalanche) with awareness level, validity, instructions and consequences.',
+    tool: 'weather_get_alerts',
+    documentation: 'https://api.met.no/weatherapi/metalerts/2.0/documentation',
+  },
+  {
     name: 'Sunrise',
     version: '3.0',
     coverage: 'World',
