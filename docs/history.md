@@ -1,4 +1,4 @@
-# Vær Server - v1 Implementation History
+# Vær Server - Implementation History
 
 ## Overview
 
@@ -11,6 +11,8 @@ The Vær Server v1 was implemented over 11 phases, delivering a production-ready
 - 2 transports (stdio + HTTP)
 - Norwegian places database (28,115 locations)
 - Full observability (structured logging, Prometheus metrics)
+
+Changes after v1 are described in [Post-v1 Changes](#post-v1-changes-december-2026).
 
 ---
 
@@ -237,6 +239,27 @@ The Vær Server v1 was implemented over 11 phases, delivering a production-ready
 
 ---
 
+## Post-v1 Changes (December 2026)
+
+Running VÆR in practice (Claude Desktop against a home server) clarified its purpose: **quality data from MET for people interested in the weather, with a special focus on amateur astronomers**. The changes below came out of that. Numbers refer to pull requests.
+
+### Fixes
+
+- **#1 MET User-Agent:** `docker-compose.yml` overrode the real User-Agent with a placeholder, so MET returned 403 and all weather tools failed.
+- **#3 Places database:** Kartverket stores many cities and towns only as multipoint geometry. The ETL read single points only, so 46 cities (Oslo, Skien, Kristiansand and others) and 259 towns were missing. Names in other languages (Sámi, Kven, historical) were dropped on a unique-ID conflict. Now: centroid of the points, and one record per place with `alt_names`. 28,115 → 31,839 places.
+- **#4 Time windows:** absolute `from`/`to` were silently ignored and the next 48 hours returned instead. Air quality had no timestamps and returned MET's daily summary as an hour. Fixed with one shared resolver for all tools.
+
+### Features
+
+- **#5 Cloud layers:** the location forecast switched to Locationforecast `complete` and returns low/medium/high cloud, fog, dew point and gusts. This also fixed `includeProbabilistic`, which read fields that only exist in `complete`.
+- **#6 Stargazing:** `weather_assess_stargazing_window` rates each dark hour for telescope observing and gives per-night sunset, sunrise, astronomical darkness, moonrise, moonset and moon phase.
+
+### Operations
+
+- **#2 CI:** briefly moved to a self-hosted runner on the home server, then back to GitHub-hosted runners. The repository is public, so pull request code would have run on the host.
+
+---
+
 ## Architectural Decisions Log
 
 ### 1. Proxy-First Architecture
@@ -347,6 +370,29 @@ The Vær Server v1 was implemented over 11 phases, delivering a production-ready
 - Single source of truth
 
 **Impact:** Type-safe tools with automatic validation and schema documentation.
+
+---
+
+### 8. Sun Position Computed Locally (Post-v1, #6)
+**Decision:** Compute sun elevation, sunrise/sunset and twilight in `src/domain/astronomy.ts` (NOAA algorithm); use MET Sunrise 3.0 only for the moon.
+
+**Rationale:**
+- Sunrise 3.0 has no twilight times, and astronomers need astronomical darkness (sun at −18°)
+- Avoids one MET call per date for the sun, keeping within the proxy's rate limit
+- Unit tests check the result against Sunrise 3.0 (elevation within 0.01°, sunrise/sunset within a minute)
+
+**Impact:** Darkness works for any place and date, including polar night and midnight sun.
+
+---
+
+### 9. Shared Time Window Resolution (Post-v1, #4)
+**Decision:** One `resolveTimeWindow` in `src/domain/time-window.ts` for all tools.
+
+**Rationale:**
+- Two copies had drifted apart, and neither handled absolute windows
+- One place for the rules: `from`/`to` over presets, defaults, `INVALID_INPUT` for invalid or empty windows
+
+**Impact:** Consistent time handling across forecast, marine, air quality and the assessment tools.
 
 ---
 
