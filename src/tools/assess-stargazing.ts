@@ -33,6 +33,7 @@ import {
   type LocationForecastInput,
   type WeatherPoint,
 } from './location-forecast.js';
+import { fetchAlertsForAssessment } from './alerts.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -506,6 +507,14 @@ export async function handleAssessStargazing(
 
     const bestWindows = findBestWindows(slots);
 
+    // Official warnings for the same period (best effort)
+    const warnings = await fetchAlertsForAssessment(
+      input.location,
+      input.language,
+      proxyClient,
+      timeWindow
+    );
+
     const notes: string[] = [
       'Seeing (turbulence), transparency and light pollution are not forecast by MET; ratings use cloud cover, fog, moon, darkness and wind.',
     ];
@@ -513,6 +522,7 @@ export async function handleAssessStargazing(
       (h, i) =>
         i > 0 && new Date(h.time).getTime() - new Date(forecast.hours[i - 1].time).getTime() > HOUR_MS
     );
+    if (warnings.note) notes.push(warnings.note);
     if (hasCoarseData) {
       notes.push(
         'Beyond about 2.5 days the forecast is 6-hourly, so only some dark hours are rated and fog and gusts are not available.'
@@ -535,8 +545,12 @@ export async function handleAssessStargazing(
       nights,
       slots,
       bestWindows,
+      alerts: warnings.alerts,
       notes,
-      summary: generateSummary(input.target, nights, bestWindows),
+      summary: [
+        generateSummary(input.target, nights, bestWindows),
+        ...warnings.summaryLines,
+      ].join('\n'),
     };
 
     logger.info('Assess stargazing tool completed', {

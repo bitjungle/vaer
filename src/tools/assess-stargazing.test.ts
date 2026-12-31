@@ -163,13 +163,35 @@ describe('handleAssessStargazing', () => {
     };
   }
 
+  const alertsResponse = {
+    features: [
+      {
+        when: { interval: ['2027-01-05T12:00:00+00:00', '2027-01-06T06:00:00+00:00'] },
+        properties: {
+          id: 'x',
+          event: 'icing',
+          eventAwarenessName: 'Icing',
+          title: 'Icing',
+          area: 'Telemark',
+          awareness_level: '2; yellow; Moderate',
+          severity: 'Moderate',
+          certainty: 'Likely',
+          geographicDomain: 'land',
+          description: 'Ice on roads',
+        },
+      },
+    ],
+  };
+
   const paths: string[] = [];
   const stubProxyClient = {
     fetch: async (path: string) => {
       paths.push(path);
       const data = path.includes('/sunrise/3.0/moon')
         ? moonResponse(new URLSearchParams(path.split('?')[1]).get('date') as string)
-        : forecastResponse;
+        : path.includes('/metalerts/2.0/')
+          ? alertsResponse
+          : forecastResponse;
       return { data, status: 200, headers: new Headers(), cache: { cached: false } };
     },
   } as unknown as ProxyClient;
@@ -187,6 +209,7 @@ describe('handleAssessStargazing', () => {
       nights: Array<Record<string, unknown>>;
       slots: Array<{ time: string; rating: string; moon_up: boolean }>;
       bestWindows: Array<{ from: string; to: string; duration_hours: number; rating: string }>;
+      alerts?: Array<{ event_name: string; awareness_level: string }>;
     };
   }
 
@@ -218,6 +241,13 @@ describe('handleAssessStargazing', () => {
     expect(night.moon_phase).toBe('waning_crescent');
     expect(night.moon_illumination).toBe(5);
     expect(night.clear_dark_hours).toBe(3);
+  });
+
+  it('includes MET warnings that overlap the window', async () => {
+    const output = await run();
+    expect(output.alerts).toEqual([
+      expect.objectContaining({ event_name: 'Icing', awareness_level: 'yellow' }),
+    ]);
   });
 
   it('uses MET Sunrise 3.0 for the moon and credits both products', async () => {

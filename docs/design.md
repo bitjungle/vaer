@@ -21,7 +21,7 @@ This unified server enables complete "weather in <place>" workflows within a sin
 
 VÆR provides **quality data from MET** to two audiences:
 
-* **People interested in the weather in general**: forecasts, air quality, marine conditions and (planned) warnings, for any place in Norway by name.
+* **People interested in the weather in general**: forecasts, official warnings, air quality and marine conditions, for any place in Norway by name.
 * **Amateur astronomers** in particular: cloud cover by layer, fog, dew and wind, astronomical darkness, sunrise/sunset, moonrise/moonset and moon phase, combined in `weather_assess_stargazing_window`.
 
 Which MET products and fields serve these goals, and which are unused or unavailable, is tracked in [MET API Usage](met-api-usage.md).
@@ -73,7 +73,7 @@ MCP Client (Claude Desktop, IDE, custom app)
 
 * **MET Weather API**
 
-  * VÆR uses Locationforecast 2.0, Nowcast 2.0, Airqualityforecast 0.1, Oceanforecast 2.0 and Sunrise 3.0 through the proxy, and Frost (observations, separate service).([api.met.no][5])
+  * VÆR uses Locationforecast 2.0, Nowcast 2.0, Airqualityforecast 0.1, Oceanforecast 2.0, MetAlerts 2.0 and Sunrise 3.0 through the proxy, and Frost (observations, separate service).([api.met.no][5])
 
 * **Places Database** (`data/places.db`)
 
@@ -113,6 +113,9 @@ Both transports MUST expose identical capabilities.
 6. **Sun and Moon**
 
    * Sun position computed locally (`src/domain/astronomy.ts`), since Sunrise 3.0 has no twilight times; moonrise, moonset and phase from Sunrise 3.0.
+7. **Weather Warnings**
+
+   * Official MET warnings via MetAlerts 2.0 (JSON, filtered by position) for Norway, Norwegian sea areas and Svalbard.
 
 ### 3.2 Opinionated "Service" Features
 
@@ -478,6 +481,32 @@ High-level marine summary for coastal regions using Oceanforecast 2.0.([api.met.
 
 ---
 
+### 6.6a Tool: `weather_get_alerts`
+
+**Purpose**
+Official MET Norway weather warnings for a position.
+
+**Inputs**
+
+* `location` – must be within the MetAlerts area (Norway, Norwegian sea areas, Svalbard; `isMetAlertsArea()`, 56–82°N, 0–35°E), otherwise `OUT_OF_COVERAGE`.
+* Optional `timeWindow` – only warnings whose validity overlaps it. Default: all current and upcoming warnings.
+* `language` – `no`/`nb`/`nn` give Norwegian text from MET, anything else English.
+
+**Behavior**
+
+* Calls `GET /weatherapi/metalerts/2.0/current.json?lat=…&lon=…&lang=…` on `metno-proxy` (JSON; no CAP-XML parsing). Polygon geometry is not returned.
+* Sorted by awareness level (red, orange, yellow), then start time.
+
+**Output**
+
+* `alerts: [{ id, event, event_name, title, area, awareness_level ("yellow" | "orange" | "red"), severity, certainty, geographic_domain ("land" | "marine"), valid_from, valid_to, description, instruction, consequences, trigger_level, web }]`, plus `lastChange` and `source`.
+
+**In assessments**
+
+* `weather_assess_outdoor_activity_window` and `weather_assess_stargazing_window` add warnings that overlap their window (`alerts`, compact form) and list them in the summary. Best effort: outside the MetAlerts area nothing is fetched, and if MET is unavailable the assessment still returns, with a note.
+
+---
+
 ### 6.7 Tool: `weather.assess_outdoor_activity_window`
 
 **Purpose**
@@ -679,7 +708,7 @@ This resource is **referenced in all tool outputs** via `licenseUri` and `credit
 
 JSON content summarizing **which MET APIs** are currently integrated:
 
-* `locationforecast`, `nowcast`, `airqualityforecast`, `oceanforecast`, `sunrise`, `frost`.
+* `locationforecast`, `nowcast`, `airqualityforecast`, `oceanforecast`, `metalerts`, `sunrise`, `frost`.
 * Version numbers, coverage, links to documentation.([api.met.no][5])
 
 ### 7.3 `weather/units`

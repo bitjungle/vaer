@@ -42,6 +42,7 @@ That's it — you now have a running MCP server. See [Documentation](#documentat
   - `weather_get_air_quality` – air quality & AQI for Norwegian locations
   - `weather_get_recent_observations` – recent observed weather (Frost)
   - `weather_get_marine_conditions` – coastal/marine summary
+  - `weather_get_alerts` – official MET weather warnings (Norway, sea areas, Svalbard)
   - `weather_assess_outdoor_activity_window` – "when is it nice outside?"
   - `weather_assess_stargazing_window` – "is tonight good for the telescope?" (darkness, moon, clouds)
   - `weather_assess_marine_trip_risk` – simple marine risk evaluation
@@ -193,6 +194,7 @@ The MCP server is configured via environment variables:
    * `weather_get_air_quality` – Norway air quality & AQI
    * `weather_get_marine_conditions` – Coastal marine weather
    * `weather_get_recent_observations` – Observed weather (Frost API)
+   * `weather_get_alerts` – Official weather warnings (MetAlerts)
 
    **Service Tools:**
    * `weather_assess_outdoor_activity_window` – Activity planning with comfort scoring
@@ -210,7 +212,7 @@ The MCP server is configured via environment variables:
 .
 ├─ src/                       # TypeScript source code
 │  ├─ index.ts               # MCP server entry point
-│  ├─ tools/                 # 9 MCP tools (weather_* + places_*)
+│  ├─ tools/                 # 10 MCP tools (weather_* + places_*)
 │  ├─ resources/             # MCP resources
 │  ├─ prompts/               # MCP prompts
 │  ├─ domain/                # Shared utilities

@@ -19,8 +19,8 @@ Priorities below follow from that, and from what MET actually offers. See [MET A
 
 ## Current State (2026-12-31)
 
-- **9 tools:** location forecast, nowcast, air quality, recent observations, marine conditions, outdoor activity assessment, stargazing assessment, marine trip risk, Norwegian place name resolution
-- **MET products:** Locationforecast 2.0 (`complete`), Nowcast 2.0, Airqualityforecast 0.1, Oceanforecast 2.0, Sunrise 3.0 (moon), Frost
+- **10 tools:** location forecast, nowcast, air quality, recent observations, marine conditions, weather warnings, outdoor activity assessment, stargazing assessment, marine trip risk, Norwegian place name resolution
+- **MET products:** Locationforecast 2.0 (`complete`), Nowcast 2.0, Airqualityforecast 0.1, Oceanforecast 2.0, MetAlerts 2.0, Sunrise 3.0 (moon), Frost
 - **Places:** 31,839 Norwegian places with Sámi, Kven and historical names as alternatives
 - Stdio and Streamable HTTP transports; deployed with Docker Compose
 
@@ -34,26 +34,14 @@ Priorities below follow from that, and from what MET actually offers. See [MET A
 | Absolute time windows (`from`/`to`) respected by all tools; shared `resolveTimeWindow` | #4 |
 | Location forecast: cloud layers, fog, dew point, gusts; `includeProbabilistic` fixed | #5 |
 | `weather_assess_stargazing_window`: darkness, sun and moon, clouds, dew and wind per dark hour | #6 |
+| Docs: focus on MET data for weather and amateur astronomy; MET API usage audit | #7 |
+| `weather_get_alerts` (MetAlerts 2.0); warnings in the outdoor and stargazing assessments | #8 |
 
 ---
 
 ## P0: Next Up
 
-### 1. Weather Warnings (MetAlerts 2.0)
-
-**Why:** Official warnings are the most important safety information MET publishes, and no current tool can answer "is there a warning for Skien tomorrow?". Also relevant for observing trips to exposed sites.
-
-**Scope**
-
-- New tool `weather_get_alerts`: active and upcoming warnings for a position, with event, severity, awareness level and colour, validity period, description, instruction and consequences
-- Show active warnings in `weather_assess_outdoor_activity_window` and `weather_assess_stargazing_window`
-
-**Notes**
-
-- MET offers **JSON** (`/weatherapi/metalerts/2.0/current.json?lat=…&lon=…`), so no CAP-XML parsing is needed
-- The proxy caches for 10 minutes; acceptable for warnings, but decide consciously
-
-### 2. Sun and Moon for Any Date (Sunrise 3.0)
+### 1. Sun and Moon for Any Date (Sunrise 3.0)
 
 **Why:** The stargazing tool only covers the forecast range (about 10 days). Astronomers plan dark-sky trips weeks ahead around the new moon, and everyone asks about daylight.
 
@@ -64,7 +52,7 @@ Priorities below follow from that, and from what MET actually offers. See [MET A
 
 **Open question:** one MET call per date limits long ranges (proxy: 5 requests/s, burst 10). Cap the range (e.g. 31 days), or compute the moon locally for long ranges and use MET for near dates.
 
-### 3. More Forecast Fields for General Users
+### 2. More Forecast Fields for General Users
 
 **Why:** VÆR already fetches these from Locationforecast `complete`, but drops them.
 
@@ -73,6 +61,10 @@ Priorities below follow from that, and from what MET actually offers. See [MET A
 - Add `probability_of_precipitation`, `probability_of_thunder`, `precipitation_amount_min/max`, `ultraviolet_index_clear_sky`, `apparent_air_temperature` ("feels like"), `air_pressure_at_sea_level` to `weather_get_location_forecast`
 - Use precipitation and thunder probability in `weather_assess_outdoor_activity_window`
 - Small change; same pattern as PR #5
+
+### 3. Warnings for Marine Trips
+
+Add MetAlerts to `weather_assess_marine_trip_risk` (gale and storm surge warnings along the route). Reuses `fetchAlertsForAssessment`.
 
 ---
 
