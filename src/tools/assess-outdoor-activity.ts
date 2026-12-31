@@ -4,10 +4,10 @@
  */
 
 import { z } from 'zod';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from "@modelcontextprotocol/server";
 import { ProxyClient } from '../domain/proxy-client.js';
 import { buildToolResponse, buildErrorResponse } from '../domain/response-builder.js';
-import { createWeatherError } from '../domain/error-handler.js';
+import { createWeatherError, isWeatherError } from '../domain/error-handler.js';
 import { logger } from '../domain/logger.js';
 import {
   CoordinateSchema,
@@ -17,6 +17,7 @@ import {
 import {
   handleLocationForecast,
   type LocationForecastInput,
+  type LocationForecastOutput,
 } from './location-forecast.js';
 import { AssessmentAlertSchema, fetchAlertsForAssessment } from './alerts.js';
 
@@ -408,7 +409,7 @@ export async function handleAssessOutdoorActivity(
       return forecastResult;
     }
 
-    const forecastOutput = forecastResult.structuredContent as any;
+    const forecastOutput = forecastResult.structuredContent as LocationForecastOutput;
 
     // Optional: Enhance first 2 hours with nowcast data (higher precision)
     // For simplicity, we'll use forecast data for all hours
@@ -492,13 +493,8 @@ export async function handleAssessOutdoorActivity(
     });
 
     // Re-throw WeatherError as-is
-    if (
-      error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      'message' in error
-    ) {
-      return buildErrorResponse(error as any);
+    if (isWeatherError(error)) {
+      return buildErrorResponse(error);
     }
 
     // Wrap unexpected errors

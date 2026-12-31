@@ -53,10 +53,13 @@ services:
       # HTTP transport enabled by default for Docker deployment
       # For stdio transport, use: docker compose run --rm vaer
       - VAER_PORT=3000
+      # Listen on all interfaces inside the container
+      - VAER_HOST=0.0.0.0
+      # Hostnames/IPs clients use to reach the server (DNS rebinding protection).
+      # localhost is always allowed. Set in .env, e.g. VAER_ALLOWED_HOSTS=192.168.1.10,myserver
+      - VAER_ALLOWED_HOSTS=${VAER_ALLOWED_HOSTS:-}
 
-      # Optional: Authentication for HTTP transport (Phase 9)
-      # - VAER_AUTH_MODE=none
-      # - VAER_API_KEY=your-api-key-here
+      # No authentication yet: expose port 3000 on trusted networks only
 
       - NODE_ENV=production
 

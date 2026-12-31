@@ -385,6 +385,19 @@ Running VÆR in practice (Claude Desktop against a home server) clarified its pu
 
 ---
 
+### 10. MCP 2026-07-28 and SDK v2 (Post-v1, #10)
+**Decision:** Move from `@modelcontextprotocol/sdk` 1.x (spec up to 2025-11-25) to SDK v2 (`@modelcontextprotocol/server`, `/node`, `/express`; Zod 4) and serve the stateless 2026-07-28 revision alongside 2025-era clients.
+
+**Rationale:**
+- VÆR aims to be a reference server, so it should speak the current spec; SDK v2 serves both eras from one factory, so existing clients (Claude Desktop via `mcp-remote`) keep working
+- A fresh `McpServer` per HTTP request (`createMcpHandler`) replaces one shared server connected to a new transport per request, which risked interference between concurrent requests
+- `createMcpExpressApp` provides the `Host`/`Origin` validation the spec requires (DNS rebinding)
+- Declared output schemas let the SDK validate every tool result before it is sent
+
+**Impact:** Long-lived dependencies (proxy client, places database) are created once (`createServerDependencies`) and passed to the per-request factory. The review also found and fixed: Nowcast calling MET's retired `compact` endpoint, prompts referring to old dotted tool names, numeric prompt arguments that MCP clients can't send (prompt arguments are strings), and an auth setting that was accepted but never enforced.
+
+---
+
 ### 9. Shared Time Window Resolution (Post-v1, #4)
 **Decision:** One `resolveTimeWindow` in `src/domain/time-window.ts` for all tools.
 

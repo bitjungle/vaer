@@ -7,13 +7,17 @@
  */
 
 import { z } from 'zod';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from "@modelcontextprotocol/server";
 import { ProxyClient } from '../domain/proxy-client.js';
 import { buildSourceMetadata } from '../domain/attribution.js';
 import { buildToolResponse, buildErrorResponse } from '../domain/response-builder.js';
-import { createWeatherError } from '../domain/error-handler.js';
+import { createWeatherError, isWeatherError } from '../domain/error-handler.js';
 import { logger } from '../domain/logger.js';
-import { CoordinateSchema, LanguageSchema } from '../domain/schemas/common.js';
+import {
+  CoordinateSchema,
+  LanguageSchema,
+  SourceMetadataSchema,
+} from '../domain/schemas/common.js';
 import {
   sunElevation,
   findSunCrossings,
@@ -21,7 +25,6 @@ import {
   moonIllumination,
   moonPhaseName,
   SUN_ALTITUDE,
-  type MoonPhaseName,
 } from '../domain/astronomy.js';
 import { fetchMoonDays, isMoonUp, type MoonDay } from '../domain/moon.js';
 
@@ -50,34 +53,67 @@ export const SunMoonInputSchema = z.object({
 
 export type SunMoonInput = z.infer<typeof SunMoonInputSchema>;
 
-export interface SunMoonDay {
-  date: string;
-  sun_status: 'normal' | 'midnight_sun' | 'polar_night';
-  sunrise: string | null;
-  sunset: string | null;
-  day_length_hours: number;
-  solar_noon_elevation: number;
-  solar_noon_elevation_unit: 'degrees';
-  civil_dawn: string | null;
-  civil_dusk: string | null;
-  nautical_dawn: string | null;
-  nautical_dusk: string | null;
-  astronomical_dawn: string | null;
-  astronomical_dusk: string | null;
-  /** Astronomical darkness in the night starting this evening, if any */
-  dark_night: { from: string; to: string; hours: number; moon_free_hours: number } | null;
-  moonrise: string | null;
-  moonset: string | null;
-  moon_phase: MoonPhaseName;
-  moon_phase_degrees: number;
-  moon_illumination: number;
-  moon_illumination_unit: '%';
-}
+const MoonPhaseNameSchema = z.enum([
+  'new_moon',
+  'waxing_crescent',
+  'first_quarter',
+  'waxing_gibbous',
+  'full_moon',
+  'waning_gibbous',
+  'last_quarter',
+  'waning_crescent',
+]);
 
-export interface MoonPhaseEvent {
-  phase: 'new_moon' | 'first_quarter' | 'full_moon' | 'last_quarter';
-  approximate_time: string;
-}
+export const SunMoonDaySchema = z.object({
+  date: z.string().describe('UTC date (YYYY-MM-DD)'),
+  sun_status: z.enum(['normal', 'midnight_sun', 'polar_night']),
+  sunrise: z.string().nullable(),
+  sunset: z.string().nullable(),
+  day_length_hours: z.number(),
+  solar_noon_elevation: z.number(),
+  solar_noon_elevation_unit: z.literal('degrees'),
+  civil_dawn: z.string().nullable(),
+  civil_dusk: z.string().nullable(),
+  nautical_dawn: z.string().nullable(),
+  nautical_dusk: z.string().nullable(),
+  astronomical_dawn: z.string().nullable(),
+  astronomical_dusk: z.string().nullable(),
+  dark_night: z
+    .object({
+      from: z.string(),
+      to: z.string(),
+      hours: z.number(),
+      moon_free_hours: z.number().describe('Part of the darkness with the moon below the horizon'),
+    })
+    .nullable()
+    .describe('Astronomical darkness (sun below -18°) in the night starting this evening, if any'),
+  moonrise: z.string().nullable(),
+  moonset: z.string().nullable(),
+  moon_phase: MoonPhaseNameSchema,
+  moon_phase_degrees: z.number(),
+  moon_illumination: z.number(),
+  moon_illumination_unit: z.literal('%'),
+});
+
+export type SunMoonDay = z.infer<typeof SunMoonDaySchema>;
+
+export const MoonPhaseEventSchema = z.object({
+  phase: z.enum(['new_moon', 'first_quarter', 'full_moon', 'last_quarter']),
+  approximate_time: z.string().describe('Interpolated from daily phase angles; within a few hours'),
+});
+
+export type MoonPhaseEvent = z.infer<typeof MoonPhaseEventSchema>;
+
+export const SunMoonOutputSchema = z.object({
+  source: SourceMetadataSchema,
+  location: z.object({ lat: z.number(), lon: z.number() }),
+  days: z.array(SunMoonDaySchema),
+  moon_phases: z.array(MoonPhaseEventSchema),
+  notes: z.array(z.string()),
+  summary: z.string(),
+});
+
+export type SunMoonOutput = z.infer<typeof SunMoonOutputSchema>;
 
 const PRINCIPAL_PHASES: Array<{ angle: number; phase: MoonPhaseEvent['phase'] }> = [
   { angle: 0, phase: 'new_moon' },
@@ -265,7 +301,7 @@ export async function handleSunMoon(
     const days = dates.map((date) => describeDay(date, lat, lon, moonDays));
     const phases = findPrincipalPhases(moonDays);
 
-    const output = {
+    const output: SunMoonOutput = {
       source: buildSourceMetadata('Sunrise 3.0', cache),
       location: { lat, lon },
       days,
@@ -290,8 +326,8 @@ export async function handleSunMoon(
       location: input.location,
     });
 
-    if (error && typeof error === 'object' && 'code' in error && 'message' in error) {
-      return buildErrorResponse(error as Parameters<typeof buildErrorResponse>[0]);
+    if (isWeatherError(error)) {
+      return buildErrorResponse(error);
     }
 
     return buildErrorResponse(

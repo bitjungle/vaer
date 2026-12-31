@@ -6,16 +6,18 @@
  */
 
 import { z } from 'zod';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from "@modelcontextprotocol/server";
 import { ProxyClient } from '../domain/proxy-client.js';
 import { buildSourceMetadata } from '../domain/attribution.js';
 import { buildToolResponse, buildErrorResponse } from '../domain/response-builder.js';
-import { createWeatherError } from '../domain/error-handler.js';
+import { createWeatherError, isWeatherError } from '../domain/error-handler.js';
 import { logger } from '../domain/logger.js';
 import {
   CoordinateSchema,
   TimeWindowSchema,
   LanguageSchema,
+  SourceMetadataSchema,
+  ResolvedTimeWindowSchema,
 } from '../domain/schemas/common.js';
 import { resolveTimeWindow } from '../domain/time-window.js';
 import {
@@ -33,7 +35,7 @@ import {
   type LocationForecastInput,
   type WeatherPoint,
 } from './location-forecast.js';
-import { fetchAlertsForAssessment } from './alerts.js';
+import { AssessmentAlertSchema, fetchAlertsForAssessment } from './alerts.js';
 import { fetchMoonDays, isMoonUp } from '../domain/moon.js';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -112,12 +114,29 @@ export const StargazingNightSchema = z.object({
 
 export type StargazingNight = z.infer<typeof StargazingNightSchema>;
 
-export interface StargazingWindow {
-  from: string;
-  to: string;
-  duration_hours: number;
-  rating: StargazingRatingType;
-}
+export const StargazingWindowSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  duration_hours: z.number(),
+  rating: StargazingRating,
+});
+
+export type StargazingWindow = z.infer<typeof StargazingWindowSchema>;
+
+export const AssessStargazingOutputSchema = z.object({
+  source: SourceMetadataSchema,
+  location: z.object({ lat: z.number(), lon: z.number() }),
+  target: StargazingTarget,
+  timeWindow: ResolvedTimeWindowSchema,
+  nights: z.array(StargazingNightSchema),
+  slots: z.array(StargazingSlotSchema),
+  bestWindows: z.array(StargazingWindowSchema).describe('Consecutive excellent/good dark hours, longest first'),
+  alerts: z.array(AssessmentAlertSchema).optional(),
+  notes: z.array(z.string()),
+  summary: z.string(),
+});
+
+export type AssessStargazingOutput = z.infer<typeof AssessStargazingOutputSchema>;
 
 /**
  * Thresholds for rating an hour. An hour gets the worst rating any
@@ -459,7 +478,7 @@ export async function handleAssessStargazing(
       ageSeconds: forecast.source.ageSeconds,
     });
 
-    const output = {
+    const output: AssessStargazingOutput = {
       source: {
         ...forecastSource,
         product: 'Locationforecast 2.0, Sunrise 3.0',
@@ -493,8 +512,8 @@ export async function handleAssessStargazing(
       location: input.location,
     });
 
-    if (error && typeof error === 'object' && 'code' in error && 'message' in error) {
-      return buildErrorResponse(error as Parameters<typeof buildErrorResponse>[0]);
+    if (isWeatherError(error)) {
+      return buildErrorResponse(error);
     }
 
     return buildErrorResponse(

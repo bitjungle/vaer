@@ -159,12 +159,13 @@ The MCP server is configured via environment variables:
 ### Server
 
 * `VAER_PORT` — Port for HTTP transport. If not set, server uses stdio transport.
+* `VAER_HOST` — HTTP bind address (default `127.0.0.1`; Docker uses `0.0.0.0` inside the container).
+* `VAER_ALLOWED_HOSTS` — Comma-separated hostnames/IPs that clients use to reach the HTTP transport, e.g. `192.168.1.10,myserver`. Requests with any other `Host`/`Origin` get 403 (DNS rebinding protection). `localhost` is always allowed.
 * `VAER_LOG_LEVEL` — Logging level: `debug`, `info`, `warn`, `error` (default: `info`)
 
 ### Authentication
 
-* `VAER_AUTH_MODE` — Authentication mode: `none`, `api-key`, `jwt` (default: `none`)
-* `VAER_API_KEY` — API key value (required if `VAER_AUTH_MODE=api-key`)
+Not implemented yet: run the HTTP transport on a trusted network only. `VAER_AUTH_MODE` other than `none` stops the server at startup, so it is never mistaken for protection. API key authentication is on the [roadmap](docs/roadmap.md).
 
 ### Places Database
 

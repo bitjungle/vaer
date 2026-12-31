@@ -4,16 +4,17 @@
  */
 
 import { z } from 'zod';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from "@modelcontextprotocol/server";
 import { ProxyClient } from '../domain/proxy-client.js';
 import { buildToolResponse, buildErrorResponse } from '../domain/response-builder.js';
-import { createWeatherError } from '../domain/error-handler.js';
+import { createWeatherError, isWeatherError } from '../domain/error-handler.js';
 import { logger } from '../domain/logger.js';
 import { TimeWindowSchema, LanguageSchema } from '../domain/schemas/common.js';
 import { resolveTimeWindow } from '../domain/time-window.js';
 import {
   handleMarineConditions,
   type MarineConditionsInput,
+  type MarineConditionsOutput,
   VesselType,
   type VesselTypeType,
   RiskLevel,
@@ -307,7 +308,7 @@ export async function handleAssessMarineTrip(
         return marineResult;
       }
 
-      const marineOutput = marineResult.structuredContent as any;
+      const marineOutput = marineResult.structuredContent as MarineConditionsOutput;
 
       // Find max risk at this waypoint
       let maxRisk: RiskLevelType = 'low';
@@ -427,13 +428,8 @@ export async function handleAssessMarineTrip(
     });
 
     // Re-throw WeatherError as-is
-    if (
-      error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      'message' in error
-    ) {
-      return buildErrorResponse(error as any);
+    if (isWeatherError(error)) {
+      return buildErrorResponse(error);
     }
 
     // Wrap unexpected errors

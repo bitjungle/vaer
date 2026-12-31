@@ -3,7 +3,7 @@
  * Documents all measurement units used by this server
  */
 
-import type { ReadResourceResult } from '@modelcontextprotocol/sdk/types.js';
+import type { ReadResourceResult } from "@modelcontextprotocol/server";
 
 export const UNITS_RESOURCE_URI = 'weather://units';
 export const UNITS_RESOURCE_NAME = 'Weather Units';

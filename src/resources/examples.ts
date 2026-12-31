@@ -3,7 +3,7 @@
  * Provides example tool calls and use cases
  */
 
-import type { ReadResourceResult } from '@modelcontextprotocol/sdk/types.js';
+import type { ReadResourceResult } from "@modelcontextprotocol/server";
 
 export const EXAMPLES_RESOURCE_URI_TEMPLATE = 'weather://examples/{language}';
 export const EXAMPLES_RESOURCE_NAME = 'Weather API Examples';

@@ -3,7 +3,7 @@
  * Lists all MET Norway APIs integrated in this server
  */
 
-import type { ReadResourceResult } from '@modelcontextprotocol/sdk/types.js';
+import type { ReadResourceResult } from "@modelcontextprotocol/server";
 
 export const PRODUCTS_RESOURCE_URI = 'metno://products';
 export const PRODUCTS_RESOURCE_NAME = 'MET Norway Products';

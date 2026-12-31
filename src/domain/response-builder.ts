@@ -2,7 +2,7 @@
  * Response builder for MCP tool responses
  */
 
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { WeatherError } from './types.js';
 
 /**

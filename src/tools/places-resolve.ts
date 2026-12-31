@@ -1,8 +1,8 @@
 /**
- * places.resolve_name tool handler
+ * places_resolve_name tool handler
  */
 
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from "@modelcontextprotocol/server";
 import { logger } from '../domain/logger.js';
 import { PlacesDB } from '../places/db.js';
 import { resolveName } from '../places/matcher.js';
@@ -60,13 +60,13 @@ function generateSummary(
 }
 
 /**
- * Handle places.resolve_name tool call
+ * Handle places_resolve_name tool call
  */
 export async function handlePlaceResolve(
   input: PlaceResolveInput,
   placesDB: PlacesDB
 ): Promise<CallToolResult> {
-  logger.info('Handling places.resolve_name', {
+  logger.info('Handling places_resolve_name', {
     query: input.query,
     limit: input.limit,
   });
@@ -137,7 +137,7 @@ export async function handlePlaceResolve(
       structuredContent,
     };
   } catch (error) {
-    logger.error('Error in places.resolve_name', { error, query: input.query });
+    logger.error('Error in places_resolve_name', { error, query: input.query });
     return {
       content: [
         {

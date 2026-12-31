@@ -4,7 +4,7 @@
  */
 
 import { z } from 'zod';
-import type { GetPromptResult } from '@modelcontextprotocol/sdk/types.js';
+import type { GetPromptResult } from "@modelcontextprotocol/server";
 
 export const AIR_QUALITY_ADVICE_PROMPT_NAME = 'air_quality_advice';
 export const AIR_QUALITY_ADVICE_PROMPT_DESCRIPTION =
@@ -13,9 +13,10 @@ export const AIR_QUALITY_ADVICE_PROMPT_DESCRIPTION =
 /**
  * Prompt arguments schema
  */
+// MCP prompt arguments always arrive as strings; coordinates are coerced
 export const AirQualityAdviceArgsSchema = z.object({
-  lat: z.number().min(-90).max(90).describe('Latitude in decimal degrees'),
-  lon: z.number().min(-180).max(180).describe('Longitude in decimal degrees'),
+  lat: z.coerce.number().min(-90).max(90).describe('Latitude in decimal degrees'),
+  lon: z.coerce.number().min(-180).max(180).describe('Longitude in decimal degrees'),
   date: z
     .string()
     .optional()
@@ -57,7 +58,7 @@ export async function getAirQualityAdvicePrompt(
 
   const dateText = date ? ` for ${date}` : ' for today';
 
-  const promptMessage = `You are providing personalized air quality health advice. Use the weather.get_air_quality tool to get current air quality data.
+  const promptMessage = `You are providing personalized air quality health advice. Use the weather_get_air_quality tool to get current air quality data.
 
 **Location:**
 - Coordinates: ${lat}°N, ${lon}°E
@@ -67,7 +68,7 @@ export async function getAirQualityAdvicePrompt(
 ${vulnerableText}
 
 **Your Task:**
-1. Call weather.get_air_quality with:
+1. Call weather_get_air_quality with:
    - location: { lat: ${lat}, lon: ${lon} }
    - timeWindow: ${date ? `Cover the date ${date}` : `Use preset: "next_24h"`}
    - language: "en"

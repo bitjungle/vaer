@@ -1,10 +1,10 @@
 /**
- * Zod schemas for places.resolve_name tool
+ * Zod schemas for places_resolve_name tool
  */
 
 import { z } from 'zod';
 
-/** Input schema for places.resolve_name */
+/** Input schema for places_resolve_name */
 export const PlaceResolveInputSchema = z.object({
   query: z
     .string()
@@ -55,7 +55,7 @@ export const PlaceMatchSchema = z.object({
 
 export type PlaceMatchOutput = z.infer<typeof PlaceMatchSchema>;
 
-/** Output schema for places.resolve_name */
+/** Output schema for places_resolve_name */
 export const PlaceResolveOutputSchema = z.object({
   query: z.string(),
   matches: z.array(PlaceMatchSchema),

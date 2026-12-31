@@ -1,99 +1,64 @@
 /**
- * HTTP transport for Weather MCP Server (Phase 8)
- * Handles communication via HTTP using StreamableHTTPServerTransport
+ * HTTP transport (Streamable HTTP)
+ *
+ * Serves MCP 2026-07-28 (stateless) and 2025-era clients from one endpoint,
+ * with a fresh McpServer per request as the SDK recommends.
+ * createMcpExpressApp validates the Host and Origin headers against
+ * DNS rebinding attacks (required by the spec).
  */
 
-import express from 'express';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { createMcpExpressApp } from '@modelcontextprotocol/express';
+import { toNodeHandler } from '@modelcontextprotocol/node';
+import { createMcpHandler } from '@modelcontextprotocol/server';
 import { logger } from '../domain/logger.js';
 import { metrics } from '../domain/metrics.js';
 import type { ServerConfig } from '../config/env.js';
-import { createMcpServer } from '../server.js';
+import { createMcpServer, createServerDependencies } from '../server.js';
 
 /**
  * Start the MCP server with HTTP transport
- * Uses Express + StreamableHTTPServerTransport in stateless mode
  */
 export async function startHttpServer(config: ServerConfig): Promise<void> {
   const port = config.weatherMcpPort;
   if (!port) {
-    throw new Error('WEATHER_MCP_PORT must be set for HTTP transport');
+    throw new Error('VAER_PORT must be set for HTTP transport');
   }
 
-  logger.info('Initializing MCP server with HTTP transport', { port });
+  const { httpHost: host, httpAllowedHosts: allowedHosts } = config;
+  logger.info('Initializing MCP server with HTTP transport', { host, port, allowedHosts });
 
-  // Create the MCP server once (reused across requests)
-  const server: McpServer = createMcpServer(config);
+  // Shared dependencies once; a new server per request from the factory
+  const deps = createServerDependencies(config);
+  const mcpHandler = toNodeHandler(createMcpHandler(() => createMcpServer(config, deps)));
 
-  // Create Express app
-  const app = express();
-  app.use(express.json());
+  // Host and Origin validation for the given hostnames (port-agnostic)
+  const app = createMcpExpressApp({ host, allowedHosts, allowedOrigins: allowedHosts });
 
-  // Health check endpoint
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok', transport: 'http' });
   });
 
-  // Metrics endpoint - Prometheus format (Phase 9)
+  // Prometheus metrics
   app.get('/metrics', (_req, res) => {
-    const prometheusText = metrics.exportPrometheus();
     res.setHeader('Content-Type', 'text/plain; version=0.0.4');
-    res.send(prometheusText);
+    res.send(metrics.exportPrometheus());
   });
 
-  // MCP endpoint - stateless mode
-  app.post('/mcp', async (req, res) => {
-    // In stateless mode, create a new transport for each request to prevent
-    // request ID collisions. Different clients may use the same JSON-RPC request IDs,
-    // which would cause responses to be routed to the wrong HTTP connections if
-    // the transport state is shared.
-    try {
-      const transport = new StreamableHTTPServerTransport({
-        sessionIdGenerator: undefined, // Stateless mode
-        enableJsonResponse: true,
-      });
-
-      // Clean up transport when response completes
-      res.on('close', () => {
-        transport.close();
-      });
-
-      // Connect server to transport
-      await server.connect(transport);
-
-      // Handle the request
-      await transport.handleRequest(req, res, req.body);
-    } catch (error) {
-      logger.error('Error handling MCP request', { error });
-      if (!res.headersSent) {
-        res.status(500).json({
-          jsonrpc: '2.0',
-          error: {
-            code: -32603,
-            message: 'Internal server error',
-          },
-          id: null,
-        });
-      }
-    }
+  // MCP endpoint: POST for requests; GET/DELETE answered by the SDK (405)
+  app.all('/mcp', (req, res) => {
+    void mcpHandler(req, res, req.body);
   });
 
-  // Start server
-  app.listen(port, () => {
-    logger.info('MCP server listening on HTTP transport', {
-      port,
-      endpoint: `http://localhost:${port}/mcp`,
-      health: `http://localhost:${port}/health`,
-      metrics: `http://localhost:${port}/metrics`,
-      capabilities: {
-        tools: true,
-        resources: true,
-        prompts: true,
-      },
+  app
+    .listen(port, host, () => {
+      logger.info('MCP server listening on HTTP transport', {
+        endpoint: `http://${host}:${port}/mcp`,
+        health: `http://${host}:${port}/health`,
+        metrics: `http://${host}:${port}/metrics`,
+      });
+    })
+    .on('error', (error) => {
+      logger.error('HTTP server error', { error });
+      process.exit(1);
     });
-  }).on('error', (error) => {
-    logger.error('HTTP server error', { error });
-    process.exit(1);
-  });
 }

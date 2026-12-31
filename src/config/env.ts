@@ -17,13 +17,18 @@ export interface ServerConfig {
   // Server configuration
   weatherMcpPort?: number;
   weatherMcpLogLevel: 'debug' | 'info' | 'warn' | 'error';
-  weatherMcpAuthMode: 'none' | 'api-key' | 'jwt';
-  weatherMcpApiKey?: string;
+  /** HTTP bind address (VAER_HOST). Default 127.0.0.1 (local only). */
+  httpHost: string;
+  /**
+   * Hostnames clients may use to reach the HTTP transport (VAER_ALLOWED_HOSTS,
+   * comma-separated), for Host/Origin validation against DNS rebinding.
+   * Needed when binding to all interfaces; localhost is always included.
+   */
+  httpAllowedHosts: string[];
 
   // Server metadata
   serverName: string;
   serverVersion: string;
-  mcpProtocolVersion: string;
 
   // Places database (Phase 7)
   placesDbPath: string;
@@ -62,22 +67,32 @@ export function loadConfig(): ServerConfig {
     ? parseInt(process.env.VAER_PORT, 10)
     : undefined;
 
+  // HTTP bind address and allowed hostnames (DNS rebinding protection)
+  const httpHost = process.env.VAER_HOST || '127.0.0.1';
+  const httpAllowedHosts = [
+    'localhost',
+    '127.0.0.1',
+    '[::1]',
+    ...(process.env.VAER_ALLOWED_HOSTS || '')
+      .split(',')
+      .map((h) => h.trim())
+      .filter(Boolean),
+  ];
+
   // Log level
   const weatherMcpLogLevel = (process.env.VAER_LOG_LEVEL || 'info') as ServerConfig['weatherMcpLogLevel'];
   if (!['debug', 'info', 'warn', 'error'].includes(weatherMcpLogLevel)) {
     throw new Error(`Invalid VAER_LOG_LEVEL: ${weatherMcpLogLevel}`);
   }
 
-  // Auth mode
-  const weatherMcpAuthMode = (process.env.VAER_AUTH_MODE || 'none') as ServerConfig['weatherMcpAuthMode'];
-  if (!['none', 'api-key', 'jwt'].includes(weatherMcpAuthMode)) {
-    throw new Error(`Invalid VAER_AUTH_MODE: ${weatherMcpAuthMode}`);
-  }
-
-  // API key (required if auth mode is api-key)
-  const weatherMcpApiKey = process.env.VAER_API_KEY;
-  if (weatherMcpAuthMode === 'api-key' && !weatherMcpApiKey) {
-    throw new Error('VAER_API_KEY is required when VAER_AUTH_MODE=api-key');
+  // Authentication is not implemented yet. Refuse to start rather than
+  // let an operator believe the HTTP transport is protected.
+  const authMode = process.env.VAER_AUTH_MODE || 'none';
+  if (authMode !== 'none') {
+    throw new Error(
+      `VAER_AUTH_MODE=${authMode} is not supported: VÆR has no authentication yet. ` +
+        'Run the HTTP transport on a trusted network only (see VAER_HOST / VAER_ALLOWED_HOSTS).'
+    );
   }
 
   // Places database path (Phase 7)
@@ -92,11 +107,10 @@ export function loadConfig(): ServerConfig {
     frostTimeoutMs,
     weatherMcpPort,
     weatherMcpLogLevel,
-    weatherMcpAuthMode,
-    weatherMcpApiKey,
+    httpHost,
+    httpAllowedHosts,
     serverName: 'vaer-metno',
     serverVersion: '0.1.0',
-    mcpProtocolVersion: '2024-11-05',
     placesDbPath,
   };
 }

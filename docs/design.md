@@ -9,7 +9,7 @@ Provide an **opinionated MCP server** that exposes **high-level weather tools** 
 * **MET Norway's Weather API** (`api.met.no`) via `metno-proxy` (Nginx reverse proxy + cache).([api.met.no][1])
 * **Kartverket Stedsnavn** (Norwegian place name register) via local SQLite gazetteer.
 
-The server targets the **MCP spec revision `2025-06-18`**, exposing **tools, resources, and prompts** over **stdio** and **Streamable HTTP** using the official TypeScript SDK.([modelcontextprotocol.io][2])
+The server targets the **MCP spec revision `2026-07-28`** (stateless; `server/discover`) and still serves clients on the 2025 revisions (`initialize` handshake), exposing **tools, resources, and prompts** over **stdio** and **Streamable HTTP** with the official TypeScript SDK v2 (`@modelcontextprotocol/server`).
 
 This unified server enables complete "weather in <place>" workflows within a single MCP integration:
 
@@ -100,8 +100,8 @@ MCP Client (Claude Desktop, IDE, custom app)
 
 ### 2.2 Transports
 
-* **stdio**: For local CLI / desktop integrations.
-* **Streamable HTTP**: For web or remote clients, using `StreamableHTTPServerTransport`.([GitHub][4])
+* **stdio**: For local CLI / desktop integrations. `serveStdio(factory)`; the opening exchange decides whether a connection speaks 2026-07-28 or a 2025 revision.
+* **Streamable HTTP**: For web or remote clients. `createMcpHandler(factory)` serves both eras from `/mcp` with a **fresh server per request** (stateless), mounted with `createMcpExpressApp` (Host/Origin validation). GET and DELETE return 405. Shared dependencies (proxy client, places database) are created once and passed to the factory (`createServerDependencies`).
 
 Both transports MUST expose identical capabilities.
 
@@ -270,22 +270,18 @@ All units follow MET defaults (metric) with explicit unit annotations in structu
 
 ## 6. MCP Surface: Tools
 
-Tools should follow MCP’s tools mechanism and schemas as described in the 2025-06-18 spec (name, description, input/output schemas, structured content).([modelcontextprotocol.io][10])
+Tools follow MCP's tools mechanism as described in the 2026-07-28 spec (name, title, description, annotations, input/output schemas, structured content).
 
 ### 6.1 General Design Rules
 
-* **Naming**:
-  * `weather.*` namespace for weather tools (e.g. `weather.get_location_forecast`)
-  * `places.*` namespace for place resolution (e.g. `places.resolve_name`)
-* **Schemas**:
-
-  * Define input/output schemas using `zod` or JSON Schema equivalent.
-  * Ensure all outputs include both:
-
-    * `structuredContent` (machine-readable object)
-    * `content` with a brief textual summary for the model.([GitHub][4])
+* **Naming**: `weather_*` for weather tools (e.g. `weather_get_location_forecast`) and `places_*` for place resolution (`places_resolve_name`). Underscores, not dots, for client compatibility.
+* **Metadata**: every tool has a human-readable `title` and `annotations`: `readOnlyHint: true` (no tool changes anything) and `openWorldHint: true` for tools that call MET (false for `places_resolve_name`, which only reads the local database). Resources and prompts have titles too.
+* **Schemas**: input and output schemas in `zod`, passed as `z.object(...)` to the SDK, which derives the JSON Schema. Every tool declares an `outputSchema`; the SDK validates `structuredContent` against it before sending (error results are exempt).
+* **Results**: `structuredContent` (machine-readable) plus `content` with a brief human-readable summary for the model. We deliberately return a summary rather than the serialized JSON the spec suggests for backwards compatibility: clients that use `structuredContent` would otherwise get the data twice, and the summary is more useful to clients that don't.
+* **Errors**: invalid arguments and expected failures (coverage, upstream errors, empty windows) are tool execution errors (`isError: true`) the model can act on; see §10.
+* **Optional tools**: tools whose backing service isn't configured are not registered (`places_resolve_name` without `places.db`, `weather_get_recent_observations` without `FROST_CLIENT_ID`), so the model never sees a tool that can only fail.
+* **Prompt arguments** are strings in MCP; numeric prompt arguments (coordinates) are coerced.
 * **Idempotency**: All tools are pure functions (no persistent state changes).
-* **Error model**: Standardized error envelope (see §10).
 
 ---
 
@@ -974,9 +970,9 @@ Align these with MCP's general error semantics (JSON-RPC error codes plus additi
 * **stdio**: assumed local / trusted; no auth.
 * **Streamable HTTP**:
 
-  * Support `none` and `api-key` auth modes initially.
-  * API key via header, e.g. `X-Weather-MCP-Key`.
-  * Optional future `jwt` mode (aligning with patterns used by tools like `fastmcp` and other frameworks).([GitHub][15])
+  * **DNS rebinding protection** (required by the spec): `Host` and `Origin` headers are validated against `localhost` plus `VAER_ALLOWED_HOSTS`; others get 403. Requests without `Origin` (non-browser clients) pass.
+  * **Bind address** `VAER_HOST`, default `127.0.0.1` (local only); Docker sets `0.0.0.0` inside the container.
+  * **No authentication yet**: suitable for a trusted network only. API key auth is on the roadmap.
 
 ### 13.2 Input Validation & Limits
 
@@ -996,14 +992,14 @@ Align these with MCP's general error semantics (JSON-RPC error codes plus additi
 
 ### 14.1 Protocol Version
 
-* Server targets **MCP spec `2025-06-18`**.
-* On `initialize`, advertise supported MCP version(s) following schema reference for protocol negotiation.([modelcontextprotocol.io][16])
+* Server targets **MCP spec `2026-07-28`** and also serves 2025-era clients (`2025-11-25` back to `2024-11-05`, via `initialize`). The SDK negotiates the version; there is no version setting in VÆR's config.
+* 2026-07-28 clients: `server/discover` advertises supported versions, capabilities (`listChanged: false`: lists never change), instructions and server identity; every result carries `io.modelcontextprotocol/serverInfo` in `_meta`.
 
 ### 14.2 API Versioning
 
 * MCP server metadata:
 
-  * `name: "vaer-metno"`
+  * `name: "vaer-metno"`, `title: "VÆR"`, `description`, `websiteUrl`
   * `version: "0.1.0"` (semantic versioning).
 * **Breaking changes** (e.g., tool renames/removal) require major version bump.
 * Prefer additive changes:
@@ -1017,7 +1013,7 @@ Align these with MCP's general error semantics (JSON-RPC error codes plus additi
 
 ### 15.1 Runtime Choices
 
-* Language: **TypeScript** with `@modelcontextprotocol/sdk` + `zod`.([GitHub][4])
+* Language: **TypeScript** with MCP TypeScript SDK v2 (`@modelcontextprotocol/server`, `/node`, `/express`) + `zod` 4.
 * Node.js: **Node 24+ LTS** (aligning with current MCP server templates).([GitHub][17])
 
 ### 15.2 Environment Configuration
@@ -1025,10 +1021,12 @@ Align these with MCP's general error semantics (JSON-RPC error codes plus additi
 * `METNO_PROXY_BASE_URL` (e.g. `http://metno-proxy:80`)
 * `METNO_TIMEOUT_MS` (default e.g. 5000)
 * `METNO_CONNECT_TIMEOUT_MS` (e.g. 1000–2000)
-* `VAER_PORT` (for HTTP transport)
+* `VAER_PORT` (enables the HTTP transport)
+* `VAER_HOST` (HTTP bind address, default `127.0.0.1`)
+* `VAER_ALLOWED_HOSTS` (comma-separated hostnames/IPs clients use to reach the HTTP transport; `localhost` is always allowed)
 * `VAER_LOG_LEVEL`
-* `WEATHER_MCP_RATE_LIMIT_*` (per-tool/per-user qps)
-* `VAER_AUTH_MODE` (`none|api-key|jwt`)
+* `FROST_CLIENT_ID` (enables `weather_get_recent_observations`)
+* `PLACES_DB_PATH` (default `./data/places.db`)
 
 ### 15.3 Docker / K8s
 
@@ -1087,21 +1085,21 @@ Planned work is prioritised in the [roadmap](roadmap.md): next up are weather wa
 ---
 
 [1]: https://api.met.no/?utm_source=chatgpt.com "Welcome to the MET Weather API"
-[2]: https://modelcontextprotocol.io/specification/2025-06-18?utm_source=chatgpt.com "Specification"
-[3]: https://modelcontextprotocol.io/specification/2025-06-18/server?utm_source=chatgpt.com "Overview"
+[2]: https://modelcontextprotocol.io/specification/2026-07-28 "Specification"
+[3]: https://modelcontextprotocol.io/specification/2026-07-28/server "Overview"
 [4]: https://github.com/modelcontextprotocol/typescript-sdk "GitHub - modelcontextprotocol/typescript-sdk: The official TypeScript SDK for Model Context Protocol servers and clients"
 [5]: https://api.met.no/weatherapi/documentation?utm_source=chatgpt.com "Interface documentation"
 [6]: https://api.met.no/weatherapi/locationforecast/2.0/documentation?utm_source=chatgpt.com "Locationforecast"
 [7]: https://api.met.no/weatherapi/nowcast/2.0/documentation?utm_source=chatgpt.com "Nowcast"
 [8]: https://api.met.no/weatherapi/airqualityforecast/0.1/documentation?utm_source=chatgpt.com "Airqualityforecast"
 [9]: https://docs.api.met.no/doc/locationforecast/datamodel.html?utm_source=chatgpt.com "Locationforecast data model"
-[10]: https://modelcontextprotocol.io/specification/2025-06-18/server/tools?utm_source=chatgpt.com "Tools"
-[11]: https://modelcontextprotocol.io/specification/2025-06-18/server/resources?utm_source=chatgpt.com "Resources"
-[12]: https://modelcontextprotocol.io/specification/2025-06-18/server/prompts?utm_source=chatgpt.com "Prompts"
-[13]: https://modelcontextprotocol.io/specification/2025-06-18/server/utilities/completion?utm_source=chatgpt.com "Completion"
+[10]: https://modelcontextprotocol.io/specification/2026-07-28/server/tools "Tools"
+[11]: https://modelcontextprotocol.io/specification/2026-07-28/server/resources "Resources"
+[12]: https://modelcontextprotocol.io/specification/2026-07-28/server/prompts "Prompts"
+[13]: https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/completion "Completion"
 [14]: https://docs.api.met.no/doc/FAQ.html?utm_source=chatgpt.com "Frequently Asked Questions"
 [15]: https://github.com/punkpeye/fastmcp?utm_source=chatgpt.com "punkpeye/fastmcp: A TypeScript framework for building ..."
-[16]: https://modelcontextprotocol.io/specification/2025-06-18/schema?utm_source=chatgpt.com "Schema Reference"
+[16]: https://modelcontextprotocol.io/specification/2026-07-28/schema "Schema Reference"
 [17]: https://github.com/alexanderop/mcp-server-starter-ts?utm_source=chatgpt.com "alexanderop/mcp-server-starter-ts: A minimal TypeScript ..."
 [18]: https://api.met.no/changelog?utm_source=chatgpt.com "Changelog"
 [19]: https://api.met.no/doc/locationforecast/FAQ?utm_source=chatgpt.com "Locationforecast FAQ"

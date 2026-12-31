@@ -4,11 +4,11 @@
  */
 
 import { z } from 'zod';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from "@modelcontextprotocol/server";
 import { ProxyClient } from '../domain/proxy-client.js';
 import { buildSourceMetadata } from '../domain/attribution.js';
 import { buildToolResponse, buildErrorResponse } from '../domain/response-builder.js';
-import { createWeatherError, createOutOfCoverageError } from '../domain/error-handler.js';
+import { createWeatherError, createOutOfCoverageError, isWeatherError } from '../domain/error-handler.js';
 import { isCoastalNorway } from '../domain/coverage-validator.js';
 import { logger } from '../domain/logger.js';
 import {
@@ -356,13 +356,8 @@ export async function handleMarineConditions(
     });
 
     // Re-throw WeatherError as-is
-    if (
-      error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      'message' in error
-    ) {
-      return buildErrorResponse(error as any);
+    if (isWeatherError(error)) {
+      return buildErrorResponse(error);
     }
 
     // Wrap unexpected errors
