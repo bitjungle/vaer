@@ -206,7 +206,7 @@ export function createMcpServer(config: ServerConfig): McpServer {
     'weather_get_location_forecast',
     {
       description:
-        'Get weather forecast for any location on Earth using MET Norway Locationforecast API. Returns hourly weather data including temperature, wind, precipitation, and conditions.',
+        'Get weather forecast for any location on Earth using MET Norway Locationforecast API. Returns hourly weather data including temperature, wind and gusts, precipitation, humidity and dew point, total cloud cover plus low/medium/high cloud layers, fog, and conditions. Hourly for about 2.5 days, then 6-hourly up to about 10 days.',
       inputSchema: LocationForecastInputSchema,
     },
     wrapTool('weather_get_location_forecast', async (args: unknown) => {
