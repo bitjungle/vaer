@@ -68,7 +68,7 @@ EXPOSE 3000
 # Note: stdio transport doesn't support healthchecks
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
     CMD if [ -n "$VAER_PORT" ]; then \
-          wget --no-verbose --tries=1 --spider http://localhost:${VAER_PORT}/health || exit 1; \
+          wget --no-verbose --tries=1 --spider http://127.0.0.1:${VAER_PORT}/health || exit 1; \
         fi
 
 # Default command: run via node (not npm) for proper signal handling
