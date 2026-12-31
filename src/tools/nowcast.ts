@@ -4,11 +4,11 @@
  */
 
 import { z } from 'zod';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from "@modelcontextprotocol/server";
 import { ProxyClient } from '../domain/proxy-client.js';
 import { buildSourceMetadata } from '../domain/attribution.js';
 import { buildToolResponse, buildErrorResponse } from '../domain/response-builder.js';
-import { createWeatherError, createOutOfCoverageError } from '../domain/error-handler.js';
+import { createWeatherError, createOutOfCoverageError, isWeatherError } from '../domain/error-handler.js';
 import { isNordic } from '../domain/coverage-validator.js';
 import { logger } from '../domain/logger.js';
 import {
@@ -253,7 +253,7 @@ export async function handleNowcast(
 
       return buildErrorResponse(
         createOutOfCoverageError(
-          'Nowcast is only available for the Nordic region (roughly 55-72°N, 4-32°E). For global forecasts, use weather.get_location_forecast instead.',
+          'Nowcast is only available for the Nordic region (roughly 55-72°N, 4-32°E). For global forecasts, use weather_get_location_forecast instead.',
           input.location
         )
       );
@@ -265,7 +265,8 @@ export async function handleNowcast(
       lon: input.location.lon.toString(),
     });
 
-    const path = `/weatherapi/nowcast/2.0/compact?${params.toString()}`;
+    // MET only serves Nowcast 2.0 as "complete" ("compact" redirects)
+    const path = `/weatherapi/nowcast/2.0/complete?${params.toString()}`;
 
     // Call MET API via proxy
     const response = await proxyClient.fetch<MetNowcastResponse>(path);
@@ -317,13 +318,8 @@ export async function handleNowcast(
     });
 
     // Re-throw WeatherError as-is
-    if (
-      error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      'message' in error
-    ) {
-      return buildErrorResponse(error as any);
+    if (isWeatherError(error)) {
+      return buildErrorResponse(error);
     }
 
     // Wrap unexpected errors

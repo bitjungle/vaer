@@ -2,7 +2,7 @@
  * Places license resource - Kartverket Stedsnavn licensing information
  */
 
-import type { ReadResourceResult } from '@modelcontextprotocol/sdk/types.js';
+import type { ReadResourceResult } from "@modelcontextprotocol/server";
 
 export const PLACES_LICENSE_URI = 'places://license/ssr';
 export const PLACES_LICENSE_NAME = 'Norwegian Place Names License';

@@ -40,6 +40,7 @@ Priorities below follow from that, and from what MET actually offers. See [MET A
 | Location forecast: precipitation and thunder probability, UV, "feels like", pressure; thunder risk in the outdoor assessment | #9 |
 | MET warnings in the marine trip assessment (orange/red raise the trip risk) | #9 |
 | Geographic focus made explicit: server instructions, coverage in tool descriptions, note outside the Nordic region | #9 |
+| MCP spec 2026-07-28 via SDK v2 (2025 clients still served); Host/Origin validation; tool titles, annotations and output schemas; fixed Nowcast (MET retired `compact`) | #10 |
 
 ---
 
@@ -106,6 +107,8 @@ MET does not forecast seeing, transparency, light pollution or aurora activity. 
 - **Local development on Node 26:** `better-sqlite3` doesn't build, so place integration tests are skipped locally. Docker images use Node 24 and work.
 - **Frost** requires a client ID; `weather_get_recent_observations` is disabled without it.
 - **Proxy cache** is a fixed 10 minutes for all products.
+- **No authentication** on the HTTP transport: trusted networks only (see P1 #9).
+- **Concurrent heavy requests** can hit the proxy's rate limit (5 requests/s, burst 10); tools then return `RATE_LIMITED` (retryable).
 
 ---
 

@@ -44,6 +44,16 @@ Configuration for Claude Desktop app (stdio transport via local Node.js).
 - Ask: "Is it safe to go sailing in Stavanger tomorrow?"
 - Ask: "When is the best time for outdoor activities in Bergen this week?"
 
+### `claude-desktop-remote.json`
+Claude Desktop connecting to VÆR running on another machine (e.g. a home server with Docker Compose), through the [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) bridge. Claude Desktop's config file only starts local programs; `mcp-remote` forwards to the HTTP transport.
+
+**Setup:**
+1. On the server, allow the address clients use: put `VAER_ALLOWED_HOSTS=192.168.1.10` (your server's IP or hostname) in `.env` next to `docker-compose.yml`, then `docker compose up -d --build vaer`. Without it, requests are rejected with 403 (DNS rebinding protection).
+2. Replace `192.168.1.10` in the config with the same address.
+3. On macOS with Homebrew, keep the full `npx` path and `PATH`: Claude Desktop doesn't load your shell's PATH.
+4. `--allow-http` is needed for plain `http://` on a trusted local network. There is no authentication yet, so don't expose the port to the internet.
+5. Restart Claude Desktop (⌘Q).
+
 ### `claude-desktop-docker.json`
 Configuration for Claude Desktop app using Docker containers.
 
@@ -90,10 +100,11 @@ All configurations support these environment variables:
 - **`METNO_TIMEOUT_MS`**: HTTP timeout to proxy (default: 5000ms)
 - **`VAER_LOG_LEVEL`**: Logging level: `info`, `debug`, `warn` (default: `info`)
 
-### HTTP Transport (Not typically used with MCP clients)
+### HTTP Transport (remote server)
 - **`VAER_PORT`**: Enable HTTP transport on specified port (e.g., 3000)
-- **`VAER_AUTH_MODE`**: Authentication mode: `none`, `api-key`, `jwt`
-- **`VAER_API_KEY`**: API key if `api-key` auth is enabled
+- **`VAER_HOST`**: Bind address (default `127.0.0.1`; `0.0.0.0` in Docker)
+- **`VAER_ALLOWED_HOSTS`**: Hostnames/IPs clients use to reach the server (e.g. `192.168.1.10`); others get 403
+- No authentication yet: trusted networks only
 
 ## Testing Your Configuration
 

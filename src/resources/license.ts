@@ -2,7 +2,7 @@
  * License resource for MET Norway attribution
  */
 
-import type { ReadResourceResult } from '@modelcontextprotocol/sdk/types.js';
+import type { ReadResourceResult } from "@modelcontextprotocol/server";
 
 /**
  * License resource URI

@@ -5,11 +5,11 @@
  */
 
 import { z } from 'zod';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from "@modelcontextprotocol/server";
 import { ProxyClient } from '../domain/proxy-client.js';
 import { buildSourceMetadata } from '../domain/attribution.js';
 import { buildToolResponse, buildErrorResponse } from '../domain/response-builder.js';
-import { createWeatherError, createOutOfCoverageError } from '../domain/error-handler.js';
+import { createWeatherError, createOutOfCoverageError, isWeatherError } from '../domain/error-handler.js';
 import { isMetAlertsArea } from '../domain/coverage-validator.js';
 import { logger } from '../domain/logger.js';
 import type { CacheMetadata } from '../domain/types.js';
@@ -17,6 +17,8 @@ import {
   CoordinateSchema,
   TimeWindowSchema,
   LanguageSchema,
+  SourceMetadataSchema,
+  ResolvedTimeWindowSchema,
   type Coordinate,
 } from '../domain/schemas/common.js';
 import {
@@ -57,6 +59,16 @@ export const WeatherAlertSchema = z.object({
 });
 
 export type WeatherAlert = z.infer<typeof WeatherAlertSchema>;
+
+export const AlertsOutputSchema = z.object({
+  source: SourceMetadataSchema,
+  location: z.object({ lat: z.number(), lon: z.number() }),
+  timeWindow: ResolvedTimeWindowSchema.optional(),
+  lastChange: z.string().optional().describe('When MET last changed its warnings'),
+  alerts: z.array(WeatherAlertSchema),
+});
+
+export type AlertsOutput = z.infer<typeof AlertsOutputSchema>;
 
 /**
  * MET MetAlerts 2.0 response (current.json). Geometry is left out: the
@@ -195,7 +207,7 @@ export async function handleGetAlerts(
       window
     );
 
-    const output = {
+    const output: AlertsOutput = {
       source: buildSourceMetadata('MetAlerts 2.0', cache),
       location: { lat: input.location.lat, lon: input.location.lon },
       timeWindow: window,
@@ -220,8 +232,8 @@ export async function handleGetAlerts(
       location: input.location,
     });
 
-    if (error && typeof error === 'object' && 'code' in error && 'message' in error) {
-      return buildErrorResponse(error as Parameters<typeof buildErrorResponse>[0]);
+    if (isWeatherError(error)) {
+      return buildErrorResponse(error);
     }
 
     return buildErrorResponse(

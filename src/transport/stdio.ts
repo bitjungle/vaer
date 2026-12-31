@@ -1,36 +1,26 @@
 /**
- * Stdio transport for Weather MCP Server
- * Handles communication via standard input/output streams
+ * Stdio transport
+ * Serves MCP 2026-07-28 and 2025-era clients over stdin/stdout; the opening
+ * exchange decides the connection's protocol era.
  */
 
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { logger } from '../domain/logger.js';
 import type { ServerConfig } from '../config/env.js';
-import { createMcpServer } from '../server.js';
+import { createMcpServer, createServerDependencies } from '../server.js';
 
 /**
- * Start the MCP server with stdio transport
+ * Start the MCP server with stdio transport. Returns a function that closes it.
  */
-export async function startStdioServer(config: ServerConfig): Promise<McpServer> {
+export async function startStdioServer(config: ServerConfig): Promise<() => Promise<void>> {
   logger.info('Initializing MCP server with stdio transport');
 
-  // Create the MCP server with all tools, resources, and prompts
-  const server = createMcpServer(config);
+  const deps = createServerDependencies(config);
+  const handle = serveStdio(() => createMcpServer(config, deps));
 
-  logger.info('Connecting to stdio transport');
+  logger.info('MCP server connected via stdio transport');
 
-  // Create and connect the stdio transport
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
-
-  logger.info('MCP server connected via stdio transport', {
-    capabilities: {
-      tools: true,
-      resources: true,
-      prompts: true,
-    },
-  });
-
-  return server;
+  return async () => {
+    await handle.close();
+  };
 }

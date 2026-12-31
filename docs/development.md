@@ -298,8 +298,11 @@ make compose-restart
 - `FROST_CLIENT_ID` - Frost API client ID for observations (optional)
 - `VAER_LOG_LEVEL` - Logging level: `info`, `debug`, `warn` (default: `info`)
 - `VAER_PORT` - Port for HTTP transport (omit for stdio)
-- `VAER_AUTH_MODE` - Authentication mode: `none`, `api-key`, `jwt`
-- `VAER_API_KEY` - API key if auth mode requires it
+- `VAER_HOST` - HTTP bind address (default `127.0.0.1`)
+- `VAER_ALLOWED_HOSTS` - Extra hostnames/IPs allowed in `Host`/`Origin` (comma-separated; `localhost` always allowed)
+- `PLACES_DB_PATH` - Places database (default `./data/places.db`)
+
+Authentication is not implemented yet; `VAER_AUTH_MODE` other than `none` stops the server.
 
 ## Testing with MCP Inspector
 

@@ -2,7 +2,7 @@
  * Gazetteer info resource - metadata about the Norwegian place names database
  */
 
-import type { ReadResourceResult } from '@modelcontextprotocol/sdk/types.js';
+import type { ReadResourceResult } from "@modelcontextprotocol/server";
 import type { PlacesDB } from '../places/db.js';
 
 export const GAZETTEER_INFO_URI = 'places://gazetteer/info';

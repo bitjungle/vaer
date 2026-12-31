@@ -4,7 +4,7 @@
  */
 
 import { z } from 'zod';
-import type { GetPromptResult } from '@modelcontextprotocol/sdk/types.js';
+import type { GetPromptResult } from "@modelcontextprotocol/server";
 
 export const CHECK_MARINE_TRIP_PROMPT_NAME = 'check_marine_trip';
 export const CHECK_MARINE_TRIP_PROMPT_DESCRIPTION =
@@ -13,14 +13,15 @@ export const CHECK_MARINE_TRIP_PROMPT_DESCRIPTION =
 /**
  * Prompt arguments schema
  */
+// MCP prompt arguments always arrive as strings; coordinates are coerced
 export const CheckMarineTripArgsSchema = z.object({
   routeDescription: z
     .string()
     .describe('Description of the route (e.g., "Oslo to Nesodden")'),
-  latStart: z.number().min(-90).max(90).describe('Starting latitude'),
-  lonStart: z.number().min(-180).max(180).describe('Starting longitude'),
-  latEnd: z.number().min(-90).max(90).describe('Ending latitude'),
-  lonEnd: z.number().min(-180).max(180).describe('Ending longitude'),
+  latStart: z.coerce.number().min(-90).max(90).describe('Starting latitude'),
+  lonStart: z.coerce.number().min(-180).max(180).describe('Starting longitude'),
+  latEnd: z.coerce.number().min(-90).max(90).describe('Ending latitude'),
+  lonEnd: z.coerce.number().min(-180).max(180).describe('Ending longitude'),
   departureTime: z
     .string()
     .describe('Planned departure time (ISO 8601 format or description like "tomorrow morning")'),
@@ -47,7 +48,7 @@ export async function getCheckMarineTripPrompt(
     vesselType,
   } = args;
 
-  const promptMessage = `You are helping assess the safety of a marine trip. Use the weather.assess_marine_trip_risk tool to evaluate conditions.
+  const promptMessage = `You are helping assess the safety of a marine trip. Use the weather_assess_marine_trip_risk tool to evaluate conditions.
 
 **Trip Details:**
 - Route: ${routeDescription}
@@ -57,7 +58,7 @@ export async function getCheckMarineTripPrompt(
 - Vessel: ${vesselType}
 
 **Your Task:**
-1. Call weather.assess_marine_trip_risk with:
+1. Call weather_assess_marine_trip_risk with:
    - route: [
        { lat: ${latStart}, lon: ${lonStart}, name: "Start" },
        { lat: ${latEnd}, lon: ${lonEnd}, name: "End" }
