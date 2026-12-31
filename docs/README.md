@@ -1,6 +1,10 @@
 # VÆR Documentation
 
-Welcome to the VÆR documentation. Choose a guide based on what you want to do:
+Welcome to the VÆR documentation.
+
+VÆR is an MCP server that provides **quality data from MET Norway** to AI assistants: for people interested in the weather in general, with a special focus on **amateur astronomers** (clouds by layer, darkness, sun and moon). Norwegian place names are resolved locally from Kartverket's register.
+
+Choose a guide based on what you want to do:
 
 ---
 
@@ -11,6 +15,7 @@ Welcome to the VÆR documentation. Choose a guide based on what you want to do:
 | [Getting Started](getting-started.md) | Deployers | Deploy VÆR with Docker Compose |
 | [Development](development.md) | Developers | Local setup, testing, contributing |
 | [Design](design.md) | Architects | Architecture, API schemas, tool specs |
+| [MET API Usage](met-api-usage.md) | Everyone | Which MET products VÆR uses, and what is unused or unavailable |
 
 ---
 
@@ -31,8 +36,9 @@ Welcome to the VÆR documentation. Choose a guide based on what you want to do:
 
 ### Project
 
+- **[MET API Usage](met-api-usage.md)** — MET products and fields in use, unused and unavailable
+- **[Roadmap](roadmap.md)** — Priorities for both audiences: weather in general and amateur astronomy
 - **[History](history.md)** — Implementation history and architectural decisions
-- **[Roadmap](roadmap.md)** — Future features and planned improvements
 
 ---
 

@@ -17,11 +17,21 @@ This unified server enables complete "weather in <place>" workflows within a sin
 2. Fetch weather data for those coordinates
 3. Return grounded, properly attributed answers
 
+### 1.1a Audiences
+
+VÆR provides **quality data from MET** to two audiences:
+
+* **People interested in the weather in general**: forecasts, air quality, marine conditions and (planned) warnings, for any place in Norway by name.
+* **Amateur astronomers** in particular: cloud cover by layer, fog, dew and wind, astronomical darkness, sunrise/sunset, moonrise/moonset and moon phase, combined in `weather_assess_stargazing_window`.
+
+Which MET products and fields serve these goals, and which are unused or unavailable, is tracked in [MET API Usage](met-api-usage.md).
+
 ### 1.2 Non-Goals
 
-* Not a full clone of all `api.met.no` endpoints.
+* Not a full clone of all `api.met.no` endpoints; aviation and specialist products are out of scope.
 * No geocoding outside Norway (places module is Norway-only).
-* No long-term historical analytics (Frost access is limited to "recent observations" for v1).
+* No long-term historical analytics (Frost access is limited to "recent observations").
+* No data from outside MET (e.g. astronomical seeing, light pollution, aurora forecasts) without a deliberate decision; see the roadmap.
 
 ---
 
@@ -63,7 +73,7 @@ MCP Client (Claude Desktop, IDE, custom app)
 
 * **MET Weather API**
 
-  * Provides Locationforecast, Nowcast, Airqualityforecast, Gribfiles, Frost, etc.([api.met.no][5])
+  * VÆR uses Locationforecast 2.0, Nowcast 2.0, Airqualityforecast 0.1, Oceanforecast 2.0 and Sunrise 3.0 through the proxy, and Frost (observations, separate service).([api.met.no][5])
 
 * **Places Database** (`data/places.db`)
 
@@ -83,7 +93,7 @@ Both transports MUST expose identical capabilities.
 
 ## 3. Functional Requirements
 
-### 3.1 Weather Capabilities (v1)
+### 3.1 Weather Capabilities
 
 1. **Location Forecasts**
 
@@ -99,11 +109,15 @@ Both transports MUST expose identical capabilities.
    * Recent temperature / wind / precipitation via Frost (limited to last N days/hours).([api.met.no][5])
 5. **Marine Conditions (Coastal/Nearshore)**
 
-   * Basic wave + wind conditions via Gribfiles (coast from Oslo / Western Norway).([api.met.no][5])
+   * Waves, water temperature and currents via Oceanforecast 2.0 (Oslo Fjord and Western Norway).([api.met.no][5])
+6. **Sun and Moon**
+
+   * Sun position computed locally (`src/domain/astronomy.ts`), since Sunrise 3.0 has no twilight times; moonrise, moonset and phase from Sunrise 3.0.
 
 ### 3.2 Opinionated "Service" Features
 
 * **Hourly comfort scoring** for outdoor activities.
+* **Stargazing assessment**: each dark hour rated for telescope observing from clouds (incl. high cloud), fog, moonlight, darkness and wind, with dew risk and per-night sun and moon times.
 * **Marine trip risk assessment** with simple thresholds.
 * Normalized, consistent units (°C, m/s, mm/h, etc.).
 * Optional probability fields if available (e.g. percentiles from Locationforecast).([MET Weather API][9])
@@ -445,7 +459,7 @@ Fetch recent observed weather for a point or station, via Frost.([api.met.no][5]
 ### 6.6 Tool: `weather.get_marine_conditions`
 
 **Purpose**
-High-level marine summary for coastal regions using Gribfiles (and optionally Locationforecast near coast).([api.met.no][5])
+High-level marine summary for coastal regions using Oceanforecast 2.0.([api.met.no][5])
 
 **Inputs**
 
@@ -665,7 +679,7 @@ This resource is **referenced in all tool outputs** via `licenseUri` and `credit
 
 JSON content summarizing **which MET APIs** are currently integrated:
 
-* `locationforecast`, `nowcast`, `airqualityforecast`, `gribfiles`, `frost`.
+* `locationforecast`, `nowcast`, `airqualityforecast`, `oceanforecast`, `sunrise`, `frost`.
 * Version numbers, coverage, links to documentation.([api.met.no][5])
 
 ### 7.3 `weather/units`
@@ -993,14 +1007,9 @@ docker compose -f docker-compose.etl.yml up
 
 ---
 
-## 16. Future Extensions (Potential v2 Features)
+## 16. Future Extensions
 
-* Add **MetAlerts** support for weather alerts.([api.met.no][5])
-* Add **Sunrise/Sunset** service and integrate into comfort scoring.([api.met.no][18])
-* Extend **places** to support other Nordic countries (Sweden, Denmark via external gazetteers)
-* Implement **sampling-based workflows** inside server (e.g., automatically choose whether to call Nowcast vs Locationforecast).([GitHub][4])
-* Add **preferredPlaceClasses** and **preferredMunicipalityCode** filters to `places.resolve_name` for advanced filtering
-* Separate places module into standalone MCP server if demand for non-weather use cases emerges
+Planned work is prioritised in the [roadmap](roadmap.md): next up are weather warnings (MetAlerts 2.0), sun and moon for any date (Sunrise 3.0), and the remaining Locationforecast fields (precipitation and thunder probability, UV index, "feels like" temperature). See [MET API Usage](met-api-usage.md) for the full picture of MET products.
 
 ---
 

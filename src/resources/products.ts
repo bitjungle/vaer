@@ -57,6 +57,15 @@ const PRODUCTS: Product[] = [
     documentation: 'https://api.met.no/weatherapi/oceanforecast/2.0/documentation',
   },
   {
+    name: 'Sunrise',
+    version: '3.0',
+    coverage: 'World',
+    description:
+      'Moonrise, moonset and moon phase for stargazing assessments. Sun times and twilight are computed locally from the sun position.',
+    tool: 'weather_assess_stargazing_window',
+    documentation: 'https://api.met.no/weatherapi/sunrise/3.0/documentation',
+  },
+  {
     name: 'Frost API',
     version: 'v1',
     coverage: 'Norway and Svalbard',
