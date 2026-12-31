@@ -93,6 +93,26 @@ def resolve_target(target: str, time: datetime, lat: float, lon: float) -> tuple
     raise ChartError(f"Unknown target: {target}. Use a Messier number (e.g. M42), a planet or the Moon.")
 
 
+def _mark_planets(plot, time: datetime, lat: float, lon: float) -> None:
+    """
+    Planets in an optic view, as labelled markers. Starplot's planets() can't
+    be used here: in optic views it checks each planet's own position as if
+    it were a star, and Skyfield's light deflection by that planet then
+    divides by zero (an exception on x86, NaN elsewhere). Positions are
+    nudged by DEFLECTION_OFFSET_DEG for the same reason.
+    """
+    t = timescale().from_datetime(time)
+    observer = earth() + wgs84.latlon(lat, lon)
+    for name, key in PLANETS.items():
+        ra, dec, _d = observer.at(t).observe(ephemeris()[key]).radec()
+        ra_deg, dec_deg = ra.hours * 15, dec.degrees + DEFLECTION_OFFSET_DEG
+        if plot.in_bounds(ra_deg, dec_deg):
+            plot.marker(
+                ra=ra_deg, dec=dec_deg, label=name,
+                style={"marker": {"symbol": "circle", "size": 28, "fill": "#f2e6c9", "stroke": "#f2e6c9"}},
+            )
+
+
 def optic_chart(lat: float, lon: float, time: datetime, target: str, optic: dict,
                 resolution: int = 1600) -> bytes:
     ra, dec, label = resolve_target(target, time, lat, lon)
@@ -120,14 +140,7 @@ def optic_chart(lat: float, lon: float, time: datetime, target: str, optic: dict
     dso_limit = 9 if kind == "binoculars" else 11
     plot.stars(where=[_.magnitude < 11])  # catalog goes to magnitude 11
     plot.dsos(where=[_.magnitude < dso_limit], where_true_size=[True])
-    # True size: planets are discs at telescope magnification
-    plot.planets(true_size=True)
+    _mark_planets(plot, time, lat, lon)
     plot.moon(true_size=True, show_phase=True)
-    if not label.startswith("M"):
-        # Mark planet/Moon targets, which can be tiny at low magnification
-        plot.marker(
-            ra=ra, dec=dec, label=label,
-            style={"marker": {"symbol": "circle", "size": 40, "fill": "#00000000", "stroke": "#9aa4b2", "stroke_width": 2}},
-        )
     plot.info()
     return _export(plot)

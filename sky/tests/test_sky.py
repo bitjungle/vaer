@@ -104,3 +104,14 @@ def test_optic_chart_centred_on_planets(target):
     if response.status_code == 422:
         assert "below the horizon" in response.json()["detail"]
         assert "nan" not in response.json()["detail"]
+
+
+def test_optic_chart_with_a_planet_in_the_field():
+    # Jupiter is next to M44 (Beehive) in January 2027; Starplot's planets()
+    # failed on x86 for any optic view with Jupiter in the field
+    response = client.post("/chart", json={
+        "kind": "optic", "lat": 59.21, "lon": 9.61, "time": "2027-01-07T01:00:00Z", "target": "M44",
+        "optic": {"type": "reflector", "focal_length": 1200, "eyepiece_focal_length": 25, "eyepiece_fov": 52},
+    })
+    assert response.status_code == 200
+    assert response.content[:8] == b"\x89PNG\r\n\x1a\n"
