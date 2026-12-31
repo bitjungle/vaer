@@ -507,6 +507,30 @@ Official MET Norway weather warnings for a position.
 
 ---
 
+### 6.6b Tool: `weather_get_sun_moon`
+
+**Purpose**
+Sun and moon for any place and dates, beyond the forecast range: planning dark-sky observing around the new moon, and daylight questions.
+
+**Inputs**
+
+* `location`, `language`.
+* `startDate` (`YYYY-MM-DD`, UTC; default today) and `days` (1–31, default 7).
+
+**Data**
+
+* Sun computed locally (`src/domain/astronomy.ts`): sunrise, sunset, civil/nautical/astronomical dawn and dusk, solar noon elevation. Each day runs from solar midnight to solar midnight.
+* Moon from MET Sunrise 3.0 `moon` via `src/domain/moon.ts`: one call per date plus one, sequential and paced (250 ms after the first 8 calls) to stay within the proxy rate limit. A 31-day request takes about 10 s uncached.
+
+**Output**
+
+* `days: [{ date, sun_status ("normal" | "midnight_sun" | "polar_night"), sunrise, sunset, day_length_hours, solar_noon_elevation, civil_dawn, civil_dusk, nautical_dawn, nautical_dusk, astronomical_dawn, astronomical_dusk, dark_night: { from, to, hours, moon_free_hours } | null, moonrise, moonset, moon_phase, moon_phase_degrees, moon_illumination }]`
+* `dark_night` is the astronomical darkness of the night starting that evening (solar noon to next solar noon); `moon_free_hours` is the part with the moon below the horizon.
+* `moon_phases: [{ phase, approximate_time }]`: new moon, first quarter, full moon and last quarter in the range, interpolated from MET's daily phase angle (within a few hours).
+* All times UTC; cache metadata from the moon responses.
+
+---
+
 ### 6.7 Tool: `weather.assess_outdoor_activity_window`
 
 **Purpose**

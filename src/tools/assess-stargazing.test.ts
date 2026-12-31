@@ -5,11 +5,10 @@
 import { describe, it, expect } from 'vitest';
 import {
   rateHour,
-  isMoonUp,
   handleAssessStargazing,
   AssessStargazingInputSchema,
-  type MoonDay,
 } from './assess-stargazing.js';
+import { isMoonUp, type MoonDay } from '../domain/moon.js';
 import type { WeatherPoint } from './location-forecast.js';
 import type { ProxyClient } from '../domain/proxy-client.js';
 

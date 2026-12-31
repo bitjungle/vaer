@@ -91,6 +91,7 @@ import {
   handleRecentObservations,
 } from './tools/recent-observations.js';
 import { AlertsInputSchema, handleGetAlerts } from './tools/alerts.js';
+import { SunMoonInputSchema, handleSunMoon } from './tools/sun-moon.js';
 import {
   AssessOutdoorActivityInputSchema,
   handleAssessOutdoorActivity,
@@ -296,6 +297,21 @@ export function createMcpServer(config: ServerConfig): McpServer {
   );
 
   logger.debug('Registered weather alerts tool');
+
+  server.registerTool(
+    'weather_get_sun_moon',
+    {
+      description:
+        'Get sun and moon data for any place and dates (up to 31 days, any year), beyond the weather forecast range: sunrise, sunset, day length, civil/nautical/astronomical twilight, the astronomical darkness of each night and how many of its hours are moon-free, moonrise, moonset, moon phase and illumination, plus dates of new moon, first quarter, full moon and last quarter. Use for planning dark-sky observing around the new moon, or daylight questions. Times are UTC. Use places_resolve_name first for place names.',
+      inputSchema: SunMoonInputSchema,
+    },
+    wrapTool('weather_get_sun_moon', async (args: unknown) => {
+      const input = SunMoonInputSchema.parse(args);
+      return handleSunMoon(input, proxyClient);
+    })
+  );
+
+  logger.debug('Registered sun and moon tool');
 
   // Register service tools
   server.registerTool(

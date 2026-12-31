@@ -70,8 +70,8 @@ const PRODUCTS: Product[] = [
     version: '3.0',
     coverage: 'World',
     description:
-      'Moonrise, moonset and moon phase for stargazing assessments. Sun times and twilight are computed locally from the sun position.',
-    tool: 'weather_assess_stargazing_window',
+      'Moonrise, moonset and moon phase for any date (weather_get_sun_moon) and for stargazing assessments (weather_assess_stargazing_window). Sun times and twilight are computed locally from the sun position.',
+    tool: 'weather_get_sun_moon',
     documentation: 'https://api.met.no/weatherapi/sunrise/3.0/documentation',
   },
   {
