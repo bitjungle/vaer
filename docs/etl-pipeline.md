@@ -10,7 +10,7 @@ The ETL (Extract-Transform-Load) pipeline processes Kartverket's Stedsnavn (Norw
 
 - **Input**: PostGIS dump from Kartverket Stedsnavn (~619 MB)
 - **Output**: SQLite database `data/places.db` (~6 MB) with FTS5 full-text search
-- **Records**: 28,115 Norwegian places
+- **Records**: 31,839 Norwegian places
 
 The pipeline:
 1. Loads the PostGIS dump into a temporary PostgreSQL/PostGIS database
@@ -70,7 +70,7 @@ make run
 make verify
 ```
 
-**Expected output**: `data/places.db` (~6 MB, 28,115 records)
+**Expected output**: `data/places.db` (~6 MB, 31,839 records)
 
 ### Makefile Commands
 
@@ -99,6 +99,9 @@ Script: `scripts/02_transform.py`
 
 - Reprojects coordinates from EPSG:25833 (UTM Zone 33) to EPSG:4326 (WGS84)
 - Filters to populated places: cities, towns, villages, farms, etc.
+- Uses each place's point position, or the centroid of its points when it only has several points (`multipunkt`). Many cities and towns, including Oslo and Skien, are stored only that way; the points lie within about 1 km of each other.
+- One record per place (`ssr_id`): the first name (`stedsnavnnummer` 1) is `primary_name`; other names (Sámi, Kven, side, sub and historical names) go in `alt_names` as a JSON array, which the server searches
+- Keeps one place per primary name and municipality, preferring the higher importance score
 - Normalizes place names (preserves Norwegian characters: æøå)
 - Calculates importance scores
 - Detects administrative centers (county seats, municipality centers)
@@ -128,7 +131,7 @@ Script: `scripts/03_export_sqlite.py`
 
 | Table | Description |
 |-------|-------------|
-| `places` | Main place records (28,115 rows) |
+| `places` | Main place records (31,839 rows) |
 | `places_fts` | FTS5 full-text search index |
 | `_metadata` | Build information and licensing |
 

@@ -45,7 +45,7 @@ That's it — you now have a running MCP server. See [Documentation](#documentat
   - `weather_assess_outdoor_activity_window` – "when is it nice outside?"
   - `weather_assess_marine_trip_risk` – simple marine risk evaluation
 
-- **Norwegian place name resolution** (28,115 places)
+- **Norwegian place name resolution** (31,839 places)
   - `places_resolve_name` – resolve Norwegian place names to coordinates
   - Powered by Kartverket Stedsnavn (official Norwegian place names register)
   - Supports queries like "What's the weather in Bergen?"
@@ -123,7 +123,7 @@ MCP Client (ChatGPT, IDE, custom app)
 
 * **Places Database** (included)
 
-  * `data/places.db` (28,115 Norwegian places, 6.09 MB) is included in the repository
+  * `data/places.db` (31,839 Norwegian places, 6.9 MB) is included in the repository
   * No setup required — works out of the box after `git clone`
   * Developers can regenerate from source — see [docs/etl-pipeline.md](docs/etl-pipeline.md)
 
