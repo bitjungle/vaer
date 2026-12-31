@@ -34,12 +34,13 @@ def _export(plot) -> bytes:
         return path.read_bytes()
 
 
-def _decorate(plot, magnitude_limit: float, messier_limit: float) -> None:
+def _decorate(plot, time: datetime, lat: float, lon: float,
+              magnitude_limit: float, messier_limit: float) -> None:
     plot.constellations()
     plot.milky_way()
     plot.stars(where=[_.magnitude < magnitude_limit], where_labels=[_.magnitude < 2])
     plot.messier(where=[_.magnitude < messier_limit], where_true_size=[False])
-    plot.planets()
+    _mark_planets(plot, time, lat, lon)
     plot.moon(show_phase=True)
     plot.constellation_labels()
 
@@ -55,7 +56,7 @@ def horizon_chart(lat: float, lon: float, time: datetime, azimuth: float = 180,
         resolution=resolution,
         scale=0.9,
     )
-    _decorate(plot, magnitude_limit=5, messier_limit=9)
+    _decorate(plot, time, lat, lon, magnitude_limit=5, messier_limit=9)
     plot.gridlines()
     return _export(plot)
 
@@ -63,7 +64,7 @@ def horizon_chart(lat: float, lon: float, time: datetime, azimuth: float = 180,
 def zenith_chart(lat: float, lon: float, time: datetime, resolution: int = 1800) -> bytes:
     observer = Observer(lat=lat, lon=lon, dt=time)
     plot = ZenithPlot(observer=observer, style=NIGHT_STYLE, resolution=resolution, scale=0.9)
-    _decorate(plot, magnitude_limit=4.6, messier_limit=8)
+    _decorate(plot, time, lat, lon, magnitude_limit=4.6, messier_limit=8)
     plot.horizon()
     return _export(plot)
 
@@ -95,11 +96,11 @@ def resolve_target(target: str, time: datetime, lat: float, lon: float) -> tuple
 
 def _mark_planets(plot, time: datetime, lat: float, lon: float) -> None:
     """
-    Planets in an optic view, as labelled markers. Starplot's planets() can't
-    be used here: in optic views it checks each planet's own position as if
-    it were a star, and Skyfield's light deflection by that planet then
-    divides by zero (an exception on x86, NaN elsewhere). Positions are
-    nudged by DEFLECTION_OFFSET_DEG for the same reason.
+    Planets as labelled markers, for all chart kinds. Starplot's planets()
+    can't be used: in optic and horizon views it checks each planet's own
+    position as if it were a star, and Skyfield's light deflection by that
+    planet then divides by zero (an exception on x86, NaN elsewhere).
+    Positions are nudged by DEFLECTION_OFFSET_DEG for the same reason.
     """
     t = timescale().from_datetime(time)
     observer = earth() + wgs84.latlon(lat, lon)

@@ -115,3 +115,12 @@ def test_optic_chart_with_a_planet_in_the_field():
     })
     assert response.status_code == 200
     assert response.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+@pytest.mark.parametrize("kind", ["horizon", "zenith"])
+def test_horizon_and_zenith_charts_with_planets_up(kind):
+    # Jupiter, Mars and Uranus are above the horizon; Starplot's planets()
+    # failed on x86 in horizon charts (light deflection)
+    response = client.post("/chart", json={"kind": kind, "lat": 59.21, "lon": 9.61, "time": "2027-01-07T01:00:00Z"})
+    assert response.status_code == 200
+    assert response.content[:8] == b"\x89PNG\r\n\x1a\n"
