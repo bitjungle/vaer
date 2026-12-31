@@ -68,10 +68,15 @@ MCP Client (Claude Desktop, IDE, custom app)
         │    ▼
         │  api.met.no (MET Norway Weather API)
         │
-        └─ Domain: places (Norway gazetteer)
-             │  (local SQLite query)
+        ├─ Domain: places (Norway gazetteer)
+        │    │  (local SQLite query)
+        │    ▼
+        │  data/places.db (Stedsnavn-derived)
+        │
+        └─ Domain: sky (optional; sky_* tools, stargazing extras)
+             │  (HTTP, internal)
              ▼
-           data/places.db (Stedsnavn-derived)
+           vaer-sky (Python: Skyfield, Starplot; ephemeris + catalogs in image)
 ```
 
 * **MCP Server** (unified, single process)
@@ -90,6 +95,12 @@ MCP Client (Claude Desktop, IDE, custom app)
 * **MET Weather API**
 
   * VÆR uses Locationforecast 2.0, Nowcast 2.0, Airqualityforecast 0.1, Oceanforecast 2.0, MetAlerts 2.0 and Sunrise 3.0 through the proxy, and Frost (observations, separate service).([api.met.no][5])
+
+* **vaer-sky** (`sky/`, optional)
+
+  * Python service (FastAPI) on the internal Docker network, like `metno-proxy`: positions of planets, the Moon and Messier objects (Skyfield, JPL DE440s), events (eclipses, oppositions, elongations, meteor showers) and star charts (Starplot, PNG).
+  * The JPL ephemeris and Starplot's catalogs are downloaded at image build time; no external calls at runtime.
+  * Without `SKY_SERVICE_URL` the `sky_*` tools are not registered and the stargazing assessment falls back to MET moonrise/moonset.
 
 * **Places Database** (`data/places.db`)
 
@@ -607,6 +618,19 @@ Opinionated "service" tool for amateur astronomers: is it worth taking the teles
 
 ---
 
+### 6.7b Sky tools (`sky_*`, with vaer-sky)
+
+Astronomy that MET does not provide, combined with MET's cloud forecast. Built for Nordic conditions: bright summer nights, polar night, low planets.
+
+* **Darkness windows** (`findDarkWindow()` in `src/domain/astronomy.ts`): tonight's astronomical darkness, falling back to nautical or civil twilight on bright Nordic nights, and to the four hours around solar midnight under the midnight sun (`darkness: "none"`). On bright nights the deep-sky magnitude limit tightens (nautical 6, civil/none 4).
+* **`sky_get_visible_objects`** ("What's Up Tonight"): planets, the Moon and Messier objects reaching `minAltitude` (default 25°) in the window, with highest altitude, time, compass direction and angle to the Moon; planets first, then deep-sky objects by magnitude. Adds MET's hourly cloud cover for the window (average, clear hours ≤ 30%).
+* **`sky_get_chart`**: PNG star chart as MCP image content: `horizon` (one direction, default south), `zenith`, or `optic` (a Messier object, planet or the Moon through a reflector, refractor or binoculars; default 1200 mm reflector with a 25 mm, 52° eyepiece). Binoculars take the true field as printed; vaer converts to the apparent field Starplot expects. Default time: middle of tonight's darkness.
+* **`sky_get_events`**: new/full moons, lunar eclipses, oppositions (Mars–Neptune), greatest elongations (Mercury, Venus; altitude at the end of civil twilight), meteor shower peaks (IMO solar longitudes, approximate; radiant altitude and moon illumination). Each event is marked observable or not from the place; by default only observable ones are returned. Events within 9 days get MET's cloud forecast for that night.
+* **Stargazing integration**: `weather_assess_stargazing_window` uses the Moon's altitude per hour (moonlight counts above 5°) and lists up to 8 targets for the best window.
+* **Attribution**: positions from Skyfield/JPL DE440s; catalogs and charts from Starplot (OpenNGC, Big Sky). Catalog licences must be credited.
+
+---
+
 ### 6.8 Tool: `weather.assess_marine_trip_risk`
 
 **Purpose**
@@ -1027,6 +1051,7 @@ Align these with MCP's general error semantics (JSON-RPC error codes plus additi
 * `VAER_LOG_LEVEL`
 * `FROST_CLIENT_ID` (enables `weather_get_recent_observations`)
 * `PLACES_DB_PATH` (default `./data/places.db`)
+* `SKY_SERVICE_URL` (enables the `sky_*` tools, e.g. `http://vaer-sky:8000`) and `SKY_TIMEOUT_MS` (default 20000)
 
 ### 15.3 Docker / K8s
 

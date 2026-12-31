@@ -1,0 +1,6 @@
+# Starplot catalogs, fonts and the JPL ephemeris (downloaded by `starplot setup`
+# and at image build time; never committed)
+.data/
+.venv/
+__pycache__/
+.pytest_cache/

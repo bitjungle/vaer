@@ -181,3 +181,53 @@ export function moonPhaseName(phaseDegrees: number): MoonPhaseName {
   const normalized = ((phaseDegrees % 360) + 360) % 360;
   return PHASE_NAMES[Math.floor((normalized + 22.5) / 45) % 8];
 }
+
+export type DarknessKind = 'astronomical' | 'nautical' | 'civil' | 'none';
+
+export interface DarkWindow {
+  from: Date;
+  to: Date;
+  /** Darkest level reached: astronomical (sun below -18°) down to none (white night) */
+  darkness: DarknessKind;
+}
+
+const DARKNESS_LEVELS: Array<{ kind: Exclude<DarknessKind, 'none'>; altitude: number }> = [
+  { kind: 'astronomical', altitude: SUN_ALTITUDE.astronomical },
+  { kind: 'nautical', altitude: SUN_ALTITUDE.nautical },
+  { kind: 'civil', altitude: SUN_ALTITUDE.civil },
+];
+
+/**
+ * The next dark period from a time (or the current one, if it is dark now),
+ * as dark as it gets: astronomical darkness if the sun goes below -18°,
+ * otherwise nautical or civil darkness. On white nights and under the
+ * midnight sun (Nordic summer) the sun never gets below -6°: then the two
+ * hours either side of solar midnight are returned, with darkness "none".
+ */
+export function findDarkWindow(lat: number, lon: number, from: Date, hoursAhead = 36): DarkWindow {
+  const step = 5 * MINUTE_MS;
+  const end = from.getTime() + hoursAhead * 60 * MINUTE_MS;
+
+  for (const { kind, altitude } of DARKNESS_LEVELS) {
+    let start: number | null = null;
+    for (let t = from.getTime(); t <= end; t += step) {
+      const dark = sunElevation(new Date(t), lat, lon) < altitude;
+      if (dark && start === null) start = t;
+      if (!dark && start !== null) {
+        return { from: new Date(start), to: new Date(t), darkness: kind };
+      }
+    }
+    if (start !== null) return { from: new Date(start), to: new Date(end), darkness: kind };
+  }
+
+  // White night or midnight sun: around the sun's lowest point
+  let lowest = from.getTime();
+  for (let t = from.getTime(); t <= from.getTime() + 24 * 60 * MINUTE_MS; t += step) {
+    if (sunElevation(new Date(t), lat, lon) < sunElevation(new Date(lowest), lat, lon)) lowest = t;
+  }
+  return {
+    from: new Date(lowest - 2 * 60 * MINUTE_MS),
+    to: new Date(lowest + 2 * 60 * MINUTE_MS),
+    darkness: 'none',
+  };
+}

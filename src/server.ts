@@ -98,6 +98,14 @@ import {
 import { AlertsInputSchema, AlertsOutputSchema, handleGetAlerts } from './tools/alerts.js';
 import { SunMoonInputSchema, SunMoonOutputSchema, handleSunMoon } from './tools/sun-moon.js';
 import { SERVER_INSTRUCTIONS } from './server-instructions.js';
+import { SkyClient } from './domain/sky-client.js';
+import {
+  SkyVisibleInputSchema,
+  SkyVisibleOutputSchema,
+  handleSkyVisible,
+} from './tools/sky-visible.js';
+import { SkyChartInputSchema, SkyChartOutputSchema, handleSkyChart } from './tools/sky-chart.js';
+import { SkyEventsInputSchema, SkyEventsOutputSchema, handleSkyEvents } from './tools/sky-events.js';
 import {
   AssessOutdoorActivityInputSchema,
   AssessOutdoorActivityOutputSchema,
@@ -129,6 +137,8 @@ export interface ServerDependencies {
   proxyClient: ProxyClient;
   frostClient: FrostClient;
   placesDB: PlacesDB | null;
+  /** Astronomy sidecar (vaer-sky); sky tools are offered only when set */
+  skyClient?: SkyClient | null;
 }
 
 export function createServerDependencies(config: ServerConfig): ServerDependencies {
@@ -151,7 +161,14 @@ export function createServerDependencies(config: ServerConfig): ServerDependenci
     });
   }
 
-  return { proxyClient, frostClient, placesDB };
+  const skyClient = config.skyServiceUrl
+    ? new SkyClient(config.skyServiceUrl, config.skyTimeoutMs)
+    : null;
+  if (!skyClient) {
+    logger.info('SKY_SERVICE_URL not set - sky tools disabled');
+  }
+
+  return { proxyClient, frostClient, placesDB, skyClient };
 }
 
 /**
@@ -164,6 +181,7 @@ export function createMcpServer(
   deps: ServerDependencies
 ): McpServer {
   const { proxyClient, frostClient, placesDB } = deps;
+  const skyClient = deps.skyClient ?? null;
 
   const server = new McpServer(
     {
@@ -402,11 +420,66 @@ export function createMcpServer(
     },
     wrapTool('weather_assess_stargazing_window', async (args: unknown) => {
       const input = AssessStargazingInputSchema.parse(args);
-      return handleAssessStargazing(input, proxyClient);
+      return handleAssessStargazing(input, proxyClient, skyClient);
     })
   );
 
   logger.debug('Registered assess stargazing tool');
+
+  // Astronomy tools, backed by the vaer-sky service (Skyfield, Starplot)
+  if (skyClient) {
+    const sky = skyClient;
+
+    server.registerTool(
+      'sky_get_visible_objects',
+      {
+        title: "What's Up Tonight",
+        description:
+          "List what is worth observing during a night from a place: planets, the Moon and Messier objects (galaxies, clusters, nebulae) that rise above a minimum altitude, with when and in which direction each is highest, ranked brightest first, together with MET's cloud forecast for the same hours. Default window: tonight's darkness, falling back to nautical or civil twilight on bright Nordic summer nights. Times are UTC. Use places_resolve_name first for place names.",
+        inputSchema: SkyVisibleInputSchema,
+        outputSchema: SkyVisibleOutputSchema,
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
+      wrapTool('sky_get_visible_objects', async (args: unknown) => {
+        const input = SkyVisibleInputSchema.parse(args);
+        return handleSkyVisible(input, sky, proxyClient);
+      })
+    );
+
+    server.registerTool(
+      'sky_get_chart',
+      {
+        title: 'Sky Chart',
+        description:
+          'Draw a star chart as an image: the sky above the horizon in one direction (default south), the whole sky overhead, or a target (Messier object, planet or the Moon) as seen through a telescope or binoculars with a given focal length and eyepiece. Shows stars, constellations, the Milky Way, Messier objects, planets and the Moon with its phase. Default time: the middle of tonight\'s darkness.',
+        inputSchema: SkyChartInputSchema,
+        outputSchema: SkyChartOutputSchema,
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      wrapTool('sky_get_chart', async (args: unknown) => {
+        const input = SkyChartInputSchema.parse(args);
+        return handleSkyChart(input, sky);
+      })
+    );
+
+    server.registerTool(
+      'sky_get_events',
+      {
+        title: 'Sky Events',
+        description:
+          "List astronomical events for a place and period (up to 400 days): new and full moons, lunar eclipses, planet oppositions, greatest elongations of Mercury and Venus, and meteor shower peaks with the Moon's brightness, each marked as observable or not from the place (e.g. too low or too bright at Nordic latitudes). Events in the next days include MET's cloud forecast for that night. Times are UTC.",
+        inputSchema: SkyEventsInputSchema,
+        outputSchema: SkyEventsOutputSchema,
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
+      wrapTool('sky_get_events', async (args: unknown) => {
+        const input = SkyEventsInputSchema.parse(args);
+        return handleSkyEvents(input, sky, proxyClient);
+      })
+    );
+
+    logger.debug('Registered sky tools');
+  }
 
   server.registerTool(
     'weather_assess_marine_trip_risk',

@@ -56,7 +56,9 @@ export function createWeatherError(
   details?: WeatherError['details']
 ): WeatherError {
   const retryable =
-    code === 'RATE_LIMITED' || code === 'MET_API_UNAVAILABLE';
+    code === 'RATE_LIMITED' ||
+    code === 'MET_API_UNAVAILABLE' ||
+    code === 'SKY_SERVICE_UNAVAILABLE';
 
   return {
     code,

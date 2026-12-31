@@ -37,6 +37,13 @@ import {
 } from './location-forecast.js';
 import { AssessmentAlertSchema, fetchAlertsForAssessment } from './alerts.js';
 import { fetchMoonDays, isMoonUp } from '../domain/moon.js';
+import { SkyClient } from '../domain/sky-client.js';
+import { VisibleObjectSchema, fetchVisibleObjects, describeObject, type VisibleObject } from './sky-visible.js';
+
+/** A moon lower than this barely brightens the sky */
+const MOON_LOW_ALTITUDE = 5;
+/** Targets listed for the best window */
+const MAX_TARGETS = 8;
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -74,7 +81,8 @@ export const StargazingSlotSchema = z.object({
   ]),
   sun_elevation: z.number(),
   sun_elevation_unit: z.literal('degrees'),
-  moon_up: z.boolean(),
+  moon_up: z.boolean().describe('Moon high enough to brighten the sky (above 5° when its altitude is known)'),
+  moon_altitude: z.number().optional().describe('Moon altitude in degrees (with the astronomy service)'),
   moon_illumination: z.number(),
   moon_illumination_unit: z.literal('%'),
   cloud_area_fraction: z.number().optional(),
@@ -132,6 +140,10 @@ export const AssessStargazingOutputSchema = z.object({
   slots: z.array(StargazingSlotSchema),
   bestWindows: z.array(StargazingWindowSchema).describe('Consecutive excellent/good dark hours, longest first'),
   alerts: z.array(AssessmentAlertSchema).optional(),
+  targets: z
+    .array(VisibleObjectSchema)
+    .optional()
+    .describe('What to observe in the best window: planets and Messier objects above 25° (with the astronomy service)'),
   notes: z.array(z.string()),
   summary: z.string(),
 });
@@ -317,7 +329,8 @@ function generateSummary(
  */
 export async function handleAssessStargazing(
   input: AssessStargazingInput,
-  proxyClient: ProxyClient
+  proxyClient: ProxyClient,
+  skyClient: SkyClient | null = null
 ): Promise<CallToolResult> {
   try {
     const { lat, lon } = input.location;
@@ -359,18 +372,40 @@ export async function handleAssessStargazing(
     ].slice(0, LIMITS.maxMoonDays);
     const { days: moonDays } = await fetchMoonDays(moonDates, lat, lon, proxyClient);
 
+    // Dark hours to rate
+    const darkHours = forecast.hours
+      .map((hour) => {
+        const elevation = sunElevation(new Date(hour.time), lat, lon);
+        return { hour, elevation, darkness: darknessLevel(elevation) };
+      })
+      .filter(({ darkness }) => isDarkEnough(darkness, input.target));
+
+    // Moon altitude per hour from the astronomy service, when available
+    const skyNotes: string[] = [];
+    let moonByTime: Map<string, { altitude: number; illumination: number }> | undefined;
+    if (skyClient && darkHours.length > 0) {
+      try {
+        const { points } = await skyClient.postJson<{
+          points: Array<{ time: string; altitude: number; illumination: number }>;
+        }>('/moon', { lat, lon, times: darkHours.map(({ hour }) => hour.time) });
+        moonByTime = new Map(points.map((p) => [new Date(p.time).toISOString(), p]));
+      } catch {
+        skyNotes.push('Astronomy service unavailable: moonlight is rated from MET moonrise/moonset only, and no targets are suggested.');
+      }
+    }
+
     // Rate each dark hour
     const slots: StargazingSlot[] = [];
-    for (const hour of forecast.hours) {
+    for (const { hour, elevation, darkness } of darkHours) {
       const time = new Date(hour.time);
-      const elevation = sunElevation(time, lat, lon);
-      const darkness = darknessLevel(elevation);
-      if (!isDarkEnough(darkness, input.target)) continue;
-
       const moonDay =
         moonDays.find((d) => d.date === utcDate(time)) ?? moonDays[0];
-      const illumination = Math.round(moonIllumination(moonDay?.phase ?? 0) * 100);
-      const moonUp = isMoonUp(time, moonDays);
+      const moonPosition = moonByTime?.get(time.toISOString());
+      const illumination =
+        moonPosition?.illumination ?? Math.round(moonIllumination(moonDay?.phase ?? 0) * 100);
+      const moonUp = moonPosition
+        ? moonPosition.altitude > MOON_LOW_ALTITUDE
+        : isMoonUp(time, moonDays);
       const { rating, reasons, dewRisk } = rateHour(
         hour,
         darkness,
@@ -386,6 +421,7 @@ export async function handleAssessStargazing(
         sun_elevation: Math.round(elevation * 10) / 10,
         sun_elevation_unit: 'degrees',
         moon_up: moonUp,
+        moon_altitude: moonPosition?.altitude,
         moon_illumination: illumination,
         moon_illumination_unit: '%',
         cloud_area_fraction: hour.cloud_area_fraction,
@@ -450,6 +486,23 @@ export async function handleAssessStargazing(
 
     const bestWindows = findBestWindows(slots);
 
+    // What to observe in the best window (astronomy service, best effort)
+    let targets: VisibleObject[] | undefined;
+    if (skyClient && moonByTime && bestWindows.length > 0) {
+      const best = bestWindows[0];
+      try {
+        targets = await fetchVisibleObjects(
+          skyClient,
+          input.location,
+          // Slots are hour starts: the window lasts until the end of the last hour
+          { from: new Date(best.from), to: new Date(new Date(best.to).getTime() + HOUR_MS) },
+          { minAltitude: 25, maxMagnitude: input.target === 'deep_sky' ? 9 : 6, limit: MAX_TARGETS }
+        );
+      } catch {
+        skyNotes.push('Astronomy service unavailable: no targets suggested for the best window.');
+      }
+    }
+
     // Official warnings for the same period (best effort)
     const warnings = await fetchAlertsForAssessment(
       input.location,
@@ -466,6 +519,7 @@ export async function handleAssessStargazing(
         i > 0 && new Date(h.time).getTime() - new Date(forecast.hours[i - 1].time).getTime() > HOUR_MS
     );
     if (warnings.note) notes.push(warnings.note);
+    notes.push(...skyNotes);
     notes.push(...(forecast.notes ?? []));
     if (hasCoarseData) {
       notes.push(
@@ -490,9 +544,13 @@ export async function handleAssessStargazing(
       slots,
       bestWindows,
       alerts: warnings.alerts,
+      targets,
       notes,
       summary: [
         generateSummary(input.target, nights, bestWindows),
+        ...(targets && targets.length > 0
+          ? ['Targets in the best window:', ...targets.map((t) => `- ${describeObject(t)}`)]
+          : []),
         ...warnings.summaryLines,
         ...(forecast.notes ?? []),
       ].join('\n'),

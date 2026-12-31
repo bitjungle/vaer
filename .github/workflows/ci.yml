@@ -32,3 +32,38 @@ jobs:
 
       - name: Unit tests
         run: npm run test:unit
+
+  sky:
+    # Python astronomy service (sky/): Skyfield and Starplot computations
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sky
+    env:
+      STARPLOT_DATA_PATH: ${{ github.workspace }}/sky/.data
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: sky/uv.lock
+
+      - name: Install cairo (PNG export)
+        run: sudo apt-get install -y --no-install-recommends libcairo2
+
+      - name: Cache catalogs and ephemeris
+        uses: actions/cache@v4
+        with:
+          path: sky/.data
+          key: sky-data-${{ hashFiles('sky/uv.lock', 'sky/src/vaer_sky/setup_data.py') }}
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Download catalogs and ephemeris
+        run: uv run python -m vaer_sky.setup_data
+
+      - name: Tests
+        run: uv run pytest -q

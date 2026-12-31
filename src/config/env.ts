@@ -32,6 +32,10 @@ export interface ServerConfig {
 
   // Places database (Phase 7)
   placesDbPath: string;
+
+  /** vaer-sky service (astronomy: Skyfield, Starplot). Sky tools are offered only when set. */
+  skyServiceUrl?: string;
+  skyTimeoutMs: number;
 }
 
 /**
@@ -98,6 +102,10 @@ export function loadConfig(): ServerConfig {
   // Places database path (Phase 7)
   const placesDbPath = process.env.PLACES_DB_PATH || './data/places.db';
 
+  // Optional astronomy sidecar (sky tools disabled without it)
+  const skyServiceUrl = process.env.SKY_SERVICE_URL || undefined;
+  const skyTimeoutMs = parseInt(process.env.SKY_TIMEOUT_MS || '20000', 10);
+
   return {
     metnoProxyBaseUrl,
     metnoTimeoutMs,
@@ -112,6 +120,8 @@ export function loadConfig(): ServerConfig {
     serverName: 'vaer-metno',
     serverVersion: '0.1.0',
     placesDbPath,
+    skyServiceUrl,
+    skyTimeoutMs,
   };
 }
 

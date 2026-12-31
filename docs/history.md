@@ -254,6 +254,13 @@ Running VÆR in practice (Claude Desktop against a home server) clarified its pu
 - **#5 Cloud layers:** the location forecast switched to Locationforecast `complete` and returns low/medium/high cloud, fog, dew point and gusts. This also fixed `includeProbabilistic`, which read fields that only exist in `complete`.
 - **#6 Stargazing:** `weather_assess_stargazing_window` rates each dark hour for telescope observing and gives per-night sunset, sunrise, astronomical darkness, moonrise, moonset and moon phase.
 
+### Astronomy (#11)
+
+- **`vaer-sky`**, a Python sidecar (Skyfield, Starplot, FastAPI) on the internal network, like `metno-proxy`. VÆR is TypeScript; Starplot's charts have no TypeScript equivalent, and keeping all astronomy in one Python service (Skyfield, which Starplot builds on) avoids two astronomy engines.
+- Three tools: `sky_get_visible_objects` (what's up tonight, with MET clouds), `sky_get_chart` (horizon, zenith and telescope/binocular views as MCP images) and `sky_get_events` (eclipses, oppositions, elongations, meteor showers, new moons; clouds for the next days). The stargazing assessment uses the Moon's altitude and suggests targets.
+- Nordic conditions throughout: darkness falls back to nautical/civil twilight on bright nights (and solar midnight under the midnight sun), with tighter magnitude limits; events say whether they are observable at the place.
+- Found along the way: in Starplot (0.23) optic views, Skyfield's light deflection divides by zero when a position coincides with Jupiter or Saturn: for a field centred on the planet, and in `planets()`, which checks each planet's own position as if it were a star (an exception on x86, silent NaN on ARM; caught by CI). Planet-centred fields are offset by 2 arcseconds, and planets in optic views are drawn as labelled markers instead.
+
 ### Operations
 
 - **#2 CI:** briefly moved to a self-hosted runner on the home server, then back to GitHub-hosted runners. The repository is public, so pull request code would have run on the host.

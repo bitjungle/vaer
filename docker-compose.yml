@@ -25,6 +25,18 @@ services:
       - vaer-network
 
   # ============================================================================
+  # vaer-sky: astronomy computations (Skyfield, Starplot) for the sky tools
+  # Internal only (no ports). Catalogs and ephemeris are baked into the image.
+  # ============================================================================
+  vaer-sky:
+    container_name: vaer-sky
+    build:
+      context: ./sky
+    restart: unless-stopped
+    networks:
+      - vaer-network
+
+  # ============================================================================
   # vaer: MCP server providing weather tools
   # ============================================================================
   vaer:
@@ -36,9 +48,15 @@ services:
     depends_on:
       metno-proxy:
         condition: service_healthy
+      # Optional: vaer starts without it; sky tools then fail with a clear error
+      vaer-sky:
+        condition: service_started
     environment:
       # Required: URL to metno-proxy
       - METNO_PROXY_BASE_URL=http://metno-proxy:80
+
+      # Astronomy service; remove to run without the sky_* tools
+      - SKY_SERVICE_URL=http://vaer-sky:8000
 
       # Optional: HTTP timeout to proxy
       - METNO_TIMEOUT_MS=5000
