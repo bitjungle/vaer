@@ -43,6 +43,7 @@ That's it — you now have a running MCP server. See [Documentation](#documentat
   - `weather_get_recent_observations` – recent observed weather (Frost)
   - `weather_get_marine_conditions` – coastal/marine summary
   - `weather_assess_outdoor_activity_window` – "when is it nice outside?"
+  - `weather_assess_stargazing_window` – "is tonight good for the telescope?" (darkness, moon, clouds)
   - `weather_assess_marine_trip_risk` – simple marine risk evaluation
 
 - **Norwegian place name resolution** (31,839 places)
@@ -195,6 +196,7 @@ The MCP server is configured via environment variables:
 
    **Service Tools:**
    * `weather_assess_outdoor_activity_window` – Activity planning with comfort scoring
+   * `weather_assess_stargazing_window` – Stargazing planning: darkness, sun and moon times, cloud layers
    * `weather_assess_marine_trip_risk` – Marine trip risk assessment
 
    **Places Tool:**
@@ -208,7 +210,7 @@ The MCP server is configured via environment variables:
 .
 ├─ src/                       # TypeScript source code
 │  ├─ index.ts               # MCP server entry point
-│  ├─ tools/                 # 8 MCP tools (weather_* + places_*)
+│  ├─ tools/                 # 9 MCP tools (weather_* + places_*)
 │  ├─ resources/             # MCP resources
 │  ├─ prompts/               # MCP prompts
 │  ├─ domain/                # Shared utilities
