@@ -491,6 +491,40 @@ Opinionated “service” tool: given an activity and time window, compute comfo
 
 ---
 
+### 6.7a Tool: `weather_assess_stargazing_window`
+
+**Purpose**
+Opinionated "service" tool for amateur astronomers: is it worth taking the telescope out, and when?
+
+**Inputs**
+
+* `location`, `timeWindow` (default: next 48 h), `language`.
+* `target`: `"deep_sky"` (default; needs astronomical darkness, no moon, good transparency) or `"planets_moon"` (tolerates nautical twilight and moonlight).
+
+**Data**
+
+* Clouds (total, high), fog, dew point, temperature, wind and gusts from `weather_get_location_forecast` (Locationforecast `complete`).
+* Sun position computed locally (`src/domain/astronomy.ts`, NOAA algorithm, checked against MET Sunrise 3.0): sunset, sunrise, astronomical dusk/dawn (sun at −18°). Sunrise 3.0 has no twilight times.
+* Moonrise, moonset and phase from MET Sunrise 3.0 `moon` (one call per date, `offset=+00:00`); illumination derived from the phase angle.
+
+**Behavior**
+
+* Nights run from local solar noon to the next solar noon, so polar night and midnight sun are handled.
+* Each hour dark enough for the target is rated `excellent | good | fair | poor`; the worst factor decides:
+  * poor: cloud > 60%, fog > 20% or precipitation
+  * fair: cloud > 30%, gusts > 12 m/s; deep sky also high cloud > 50%, moon up and > 50% lit, or astronomical twilight
+  * good: cloud > 10%, gusts > 8 m/s; deep sky also high cloud > 20% or moon up and > 15% lit; planets also nautical twilight
+* Dew/frost risk on optics (temperature within 2 °C of the dew point) is flagged without changing the rating.
+* Seeing, transparency and light pollution are not forecast by MET; this is stated in `notes`.
+
+**Output**
+
+* `nights: [{ night_of, sunset, sunrise, astronomical_dusk, astronomical_dawn, astronomical_darkness, lowest_sun_elevation, moonrise, moonset, moon_phase, moon_illumination, dark_hours_assessed, clear_dark_hours, best_rating }]`
+* `slots: [{ time, rating, darkness, sun_elevation, moon_up, moon_illumination, cloud_area_fraction, cloud_area_fraction_high, fog_area_fraction, air_temperature, dew_point_temperature, dew_risk, wind_speed, wind_speed_of_gust, reasons }]` with unit fields
+* `bestWindows` (consecutive excellent/good hours, longest first), `notes`, `summary`. All times UTC.
+
+---
+
 ### 6.8 Tool: `weather.assess_marine_trip_risk`
 
 **Purpose**

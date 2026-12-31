@@ -95,6 +95,10 @@ import {
   handleAssessOutdoorActivity,
 } from './tools/assess-outdoor-activity.js';
 import {
+  AssessStargazingInputSchema,
+  handleAssessStargazing,
+} from './tools/assess-stargazing.js';
+import {
   AssessMarineTripInputSchema,
   handleAssessMarineTrip,
 } from './tools/assess-marine-trip.js';
@@ -292,6 +296,21 @@ export function createMcpServer(config: ServerConfig): McpServer {
   );
 
   logger.debug('Registered assess outdoor activity tool');
+
+  server.registerTool(
+    'weather_assess_stargazing_window',
+    {
+      description:
+        'Assess conditions for stargazing or telescope observing at a location. For each night: sunset, sunrise, astronomical darkness (dusk/dawn), moonrise, moonset, moon phase and illumination. Rates each dark hour (excellent/good/fair/poor) from cloud cover (incl. high cloud), fog, moonlight, darkness and wind, flags dew risk on optics, and lists the best windows. Target deep_sky (needs full darkness, no moon) or planets_moon. Times are UTC. Use places_resolve_name first for place names.',
+      inputSchema: AssessStargazingInputSchema,
+    },
+    wrapTool('weather_assess_stargazing_window', async (args: unknown) => {
+      const input = AssessStargazingInputSchema.parse(args);
+      return handleAssessStargazing(input, proxyClient);
+    })
+  );
+
+  logger.debug('Registered assess stargazing tool');
 
   server.registerTool(
     'weather_assess_marine_trip_risk',
