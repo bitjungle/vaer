@@ -10,7 +10,7 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from starplot import DSO, HorizonPlot, Observer, OpticPlot, ZenithPlot, _
+from starplot import DSO, CollisionHandler, HorizonPlot, Observer, OpticPlot, ZenithPlot, _
 from starplot.models import Binoculars, Reflector, Refractor
 from starplot.styles import PlotStyle, extensions
 from skyfield.api import wgs84
@@ -21,6 +21,9 @@ NIGHT_STYLE = PlotStyle().extend(extensions.BLUE_DARK, extensions.MAP)
 
 # Offset for optic charts centred on a planet (see resolve_target)
 DEFLECTION_OFFSET_DEG = 0.0005
+
+# Planet labels matter more than constellation lines: always place them
+PLANET_LABELS = CollisionHandler(allow_constellation_line_collisions=True, plot_on_fail=True)
 
 
 class ChartError(ValueError):
@@ -110,7 +113,12 @@ def _mark_planets(plot, time: datetime, lat: float, lon: float) -> None:
         if plot.in_bounds(ra_deg, dec_deg):
             plot.marker(
                 ra=ra_deg, dec=dec_deg, label=name,
-                style={"marker": {"symbol": "circle", "size": 28, "fill": "#f2e6c9", "stroke": "#f2e6c9"}},
+                style={
+                    "marker": {"symbol": "circle", "size": 28, "fill": "#f2e6c9", "stroke": "#f2e6c9"},
+                    # Starplot's default label has no fill (invisible text)
+                    "label": {"font_size": 30, "fill": "#f2e6c9", "font_weight": 700},
+                },
+                collision_handler=PLANET_LABELS,
             )
 
 
