@@ -59,16 +59,16 @@ USER weather
 # Set default environment variables
 ENV NODE_ENV=production \
     METNO_TIMEOUT_MS=5000 \
-    WEATHER_MCP_LOG_LEVEL=info
+    VAER_LOG_LEVEL=info
 
-# Expose HTTP transport port (optional, only if WEATHER_MCP_PORT is set)
+# Expose HTTP transport port (used when VAER_PORT is set)
 EXPOSE 3000
 
 # Healthcheck for HTTP transport (if enabled)
 # Note: stdio transport doesn't support healthchecks
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD if [ -n "$WEATHER_MCP_PORT" ]; then \
-          wget --no-verbose --tries=1 --spider http://localhost:${WEATHER_MCP_PORT}/health || exit 1; \
+    CMD if [ -n "$VAER_PORT" ]; then \
+          wget --no-verbose --tries=1 --spider http://localhost:${VAER_PORT}/health || exit 1; \
         fi
 
 # Default command: run via node (not npm) for proper signal handling

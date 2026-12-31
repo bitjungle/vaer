@@ -4,10 +4,10 @@
  */
 
 import { z } from 'zod';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from "@modelcontextprotocol/server";
 import { FrostClient } from '../domain/frost-client.js';
 import { buildToolResponse, buildErrorResponse } from '../domain/response-builder.js';
-import { createWeatherError } from '../domain/error-handler.js';
+import { createWeatherError, isWeatherError } from '../domain/error-handler.js';
 import { logger } from '../domain/logger.js';
 import { LanguageSchema } from '../domain/schemas/common.js';
 
@@ -340,13 +340,8 @@ export async function handleRecentObservations(
     });
 
     // Re-throw WeatherError as-is
-    if (
-      error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      'message' in error
-    ) {
-      return buildErrorResponse(error as any);
+    if (isWeatherError(error)) {
+      return buildErrorResponse(error);
     }
 
     // Wrap unexpected errors

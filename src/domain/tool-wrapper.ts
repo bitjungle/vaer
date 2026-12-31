@@ -5,7 +5,7 @@
  * DRY - all instrumentation in one place
  */
 
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from "@modelcontextprotocol/server";
 import { runWithContext, generateRequestId } from './request-context.js';
 import { logger } from './logger.js';
 import { metrics } from './metrics.js';
@@ -119,10 +119,12 @@ function extractErrorCode(text: string): string | undefined {
  * Extract cache status from structured content
  * Looks for source.cached boolean and converts to status
  */
-function extractCacheStatus(
-  structuredContent: Record<string, unknown>
-): 'HIT' | 'MISS' | undefined {
-  const source = structuredContent.source as Record<string, unknown> | undefined;
+function extractCacheStatus(structuredContent: unknown): 'HIT' | 'MISS' | undefined {
+  // structuredContent may be any JSON value (MCP 2026-07-28)
+  if (typeof structuredContent !== 'object' || structuredContent === null) {
+    return undefined;
+  }
+  const source = (structuredContent as { source?: Record<string, unknown> }).source;
   if (!source) {
     return undefined;
   }

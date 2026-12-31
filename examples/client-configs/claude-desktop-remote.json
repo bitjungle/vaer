@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "vaer": {
+      "command": "/opt/homebrew/bin/npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "http://192.168.1.10:3000/mcp",
+        "--allow-http",
+        "--transport",
+        "http-only"
+      ],
+      "env": {
+        "PATH": "/opt/homebrew/bin:/usr/bin:/bin"
+      }
+    }
+  }
+}

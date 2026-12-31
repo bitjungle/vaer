@@ -42,13 +42,13 @@ async function main() {
     } else {
       // Stdio transport (default)
       logger.info('Using stdio transport');
-      const server = await startStdioServer(config);
+      const closeServer = await startStdioServer(config);
 
       // Setup graceful shutdown for stdio
       const shutdown = async () => {
         logger.info('Shutdown signal received, closing server...');
         try {
-          await server.close();
+          await closeServer();
           logger.info('Server closed successfully');
           process.exit(0);
         } catch (error) {

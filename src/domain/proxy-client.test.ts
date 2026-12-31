@@ -39,7 +39,7 @@ import { getRequestId } from './request-context.js';
 
 // Mock global fetch
 const mockFetch = vi.fn();
-global.fetch = mockFetch as any;
+global.fetch = mockFetch as unknown as typeof fetch;
 
 describe('ProxyClient', () => {
   let client: ProxyClient;

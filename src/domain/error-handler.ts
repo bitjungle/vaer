@@ -37,6 +37,19 @@ export function mapHttpStatusToErrorCode(status: number): ErrorCode {
  * @param details - Additional error details
  * @returns Structured error object
  */
+/**
+ * Whether a thrown value is a structured WeatherError (tools throw these
+ * for expected failures such as coverage or upstream errors).
+ */
+export function isWeatherError(error: unknown): error is WeatherError {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    'message' in error
+  );
+}
+
 export function createWeatherError(
   code: ErrorCode,
   message: string,

@@ -123,13 +123,10 @@ The Vær system consists of two services:
   - Set to port number (e.g., `3000`) to enable HTTP
   - Leave unset for stdio transport (default)
   - HTTP transport is stateless and suitable for load balancing
+- **`VAER_HOST`** (optional): HTTP bind address, default `127.0.0.1`. Docker Compose sets `0.0.0.0` inside the container.
+- **`VAER_ALLOWED_HOSTS`** (needed for access from other machines): comma-separated hostnames/IPs clients use, e.g. `192.168.1.10,myserver`. Other `Host`/`Origin` values are rejected with 403 to prevent DNS rebinding. Put it in `.env` next to `docker-compose.yml`.
+- **No authentication yet:** run the HTTP transport on a trusted network only. `VAER_AUTH_MODE` other than `none` stops the server at startup.
 
-- **`VAER_AUTH_MODE`** (optional): Authentication for HTTP transport
-  - `none` (default): No authentication
-  - `api-key`: Simple API key authentication
-  - `jwt`: JWT token authentication
-
-- **`VAER_API_KEY`** (optional): API key for `api-key` auth mode
 
 ### Resource Requirements
 
@@ -396,11 +393,9 @@ spec:
    - Adjust in nginx.conf if needed
    - Monitor for 429 responses
 
-3. **Authentication** (HTTP transport):
-   - Enable `VAER_AUTH_MODE=api-key` in production
-   - Use strong, random API keys (32+ characters)
-   - Rotate keys regularly
-   - Consider JWT for advanced use cases
+3. **Network exposure** (HTTP transport):
+   - There is no authentication yet: expose port 3000 only on a trusted network, never to the internet
+   - List the hostnames/IPs clients use in `VAER_ALLOWED_HOSTS`; others are rejected (DNS rebinding protection)
 
 ### Secrets Management
 
@@ -408,7 +403,7 @@ spec:
 ```bash
 # .env file (gitignored)
 FROST_CLIENT_ID=abc123
-VAER_API_KEY=secret-key
+VAER_ALLOWED_HOSTS=192.168.1.10,myserver
 ```
 
 **Production (Docker Compose):**

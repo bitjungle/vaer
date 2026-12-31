@@ -2,8 +2,8 @@
  * Phase 6 test - verify resources and prompts
  */
 
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { Client } from "@modelcontextprotocol/client";
 
 async function main() {
   console.log('=== Testing Phase 6: Resources & Prompts ===\n');

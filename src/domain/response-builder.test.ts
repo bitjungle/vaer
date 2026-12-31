@@ -121,6 +121,6 @@ describe('buildErrorResponse', () => {
     const result = buildErrorResponse(error);
 
     expect(getTextContent(result.content)).toBe('An unexpected error occurred');
-    expect(result.structuredContent?.error).toEqual(error);
+    expect((result.structuredContent as { error?: unknown }).error).toEqual(error);
   });
 });

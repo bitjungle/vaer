@@ -4,7 +4,7 @@
  * Can be used by both stdio and HTTP transports
  */
 
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer } from "@modelcontextprotocol/server";
 import { logger } from './domain/logger.js';
 import type { ServerConfig } from './config/env.js';
 import { ProxyClient } from './domain/proxy-client.js';
@@ -72,66 +72,114 @@ import {
 // Tool imports
 import {
   LocationForecastInputSchema,
+  LocationForecastOutputSchema,
   handleLocationForecast,
 } from './tools/location-forecast.js';
 import {
   NowcastInputSchema,
+  NowcastOutputSchema,
   handleNowcast,
 } from './tools/nowcast.js';
 import {
   AirQualityInputSchema,
+  AirQualityOutputSchema,
   handleAirQuality,
 } from './tools/air-quality.js';
 import {
   MarineConditionsInputSchema,
+  MarineConditionsOutputSchema,
   handleMarineConditions,
 } from './tools/marine-conditions.js';
 import {
   RecentObservationsInputSchema,
+  RecentObservationsOutputSchema,
   handleRecentObservations,
 } from './tools/recent-observations.js';
-import { AlertsInputSchema, handleGetAlerts } from './tools/alerts.js';
-import { SunMoonInputSchema, handleSunMoon } from './tools/sun-moon.js';
+import { AlertsInputSchema, AlertsOutputSchema, handleGetAlerts } from './tools/alerts.js';
+import { SunMoonInputSchema, SunMoonOutputSchema, handleSunMoon } from './tools/sun-moon.js';
 import { SERVER_INSTRUCTIONS } from './server-instructions.js';
 import {
   AssessOutdoorActivityInputSchema,
+  AssessOutdoorActivityOutputSchema,
   handleAssessOutdoorActivity,
 } from './tools/assess-outdoor-activity.js';
 import {
   AssessStargazingInputSchema,
+  AssessStargazingOutputSchema,
   handleAssessStargazing,
 } from './tools/assess-stargazing.js';
 import {
   AssessMarineTripInputSchema,
+  AssessMarineTripOutputSchema,
   handleAssessMarineTrip,
 } from './tools/assess-marine-trip.js';
 import {
   PlaceResolveInputSchema,
+  PlaceResolveOutputSchema,
 } from './places/schemas.js';
 import { handlePlaceResolve } from './tools/places-resolve.js';
 
 /**
- * Create and configure MCP server with all tools, resources, and prompts
- * Returns the configured server (not yet connected to any transport)
+ * Long-lived dependencies shared by every server instance. Created once at
+ * startup: the HTTP transport builds a fresh McpServer per request (as the
+ * SDK recommends for stateless serving), and must not reopen the places
+ * database each time.
  */
-export function createMcpServer(config: ServerConfig): McpServer {
-  logger.info('Creating MCP server', {
-    serverName: config.serverName,
-    serverVersion: config.serverVersion,
-    mcpProtocolVersion: config.mcpProtocolVersion,
+export interface ServerDependencies {
+  proxyClient: ProxyClient;
+  frostClient: FrostClient;
+  placesDB: PlacesDB | null;
+}
+
+export function createServerDependencies(config: ServerConfig): ServerDependencies {
+  const proxyClient = new ProxyClient(config.metnoProxyBaseUrl, config.metnoTimeoutMs);
+
+  const frostClient = new FrostClient({
+    baseUrl: config.frostBaseUrl,
+    clientId: config.frostClientId,
+    timeout: config.frostTimeoutMs,
   });
 
-  // Create the MCP server
+  // Places database for Norwegian place resolution; optional
+  let placesDB: PlacesDB | null = null;
+  try {
+    placesDB = new PlacesDB(config.placesDbPath);
+    logger.info('PlacesDB initialized successfully');
+  } catch (error) {
+    logger.warn('PlacesDB not available - places_resolve_name tool will be disabled', {
+      error,
+    });
+  }
+
+  return { proxyClient, frostClient, placesDB };
+}
+
+/**
+ * Create and configure an MCP server with all tools, resources, and prompts.
+ * Cheap to call: used as the per-request/per-connection factory by the
+ * transports. Returns the server not yet connected to any transport.
+ */
+export function createMcpServer(
+  config: ServerConfig,
+  deps: ServerDependencies
+): McpServer {
+  const { proxyClient, frostClient, placesDB } = deps;
+
   const server = new McpServer(
     {
       name: config.serverName,
+      title: 'VÆR',
       version: config.serverVersion,
+      description:
+        'Weather data from MET Norway for Norway and the Nordic region, with a focus on amateur astronomy, and Norwegian place names from Kartverket.',
+      websiteUrl: 'https://github.com/bitjungle/vaer',
     },
     {
+      // Tool, resource and prompt lists never change at runtime
       capabilities: {
-        tools: {},
-        resources: {},
-        prompts: {},
+        tools: { listChanged: false },
+        resources: { listChanged: false },
+        prompts: { listChanged: false },
       },
       instructions: SERVER_INSTRUCTIONS,
     }
@@ -142,6 +190,7 @@ export function createMcpServer(config: ServerConfig): McpServer {
     LICENSE_RESOURCE_NAME,
     LICENSE_RESOURCE_URI,
     {
+      title: 'MET Norway License and Credit',
       description: LICENSE_RESOURCE_DESCRIPTION,
       mimeType: 'text/markdown',
     },
@@ -154,6 +203,7 @@ export function createMcpServer(config: ServerConfig): McpServer {
     PRODUCTS_RESOURCE_NAME,
     PRODUCTS_RESOURCE_URI,
     {
+      title: 'MET Products Used',
       description: PRODUCTS_RESOURCE_DESCRIPTION,
       mimeType: 'application/json',
     },
@@ -166,6 +216,7 @@ export function createMcpServer(config: ServerConfig): McpServer {
     UNITS_RESOURCE_NAME,
     UNITS_RESOURCE_URI,
     {
+      title: 'Units',
       description: UNITS_RESOURCE_DESCRIPTION,
       mimeType: 'application/json',
     },
@@ -178,6 +229,7 @@ export function createMcpServer(config: ServerConfig): McpServer {
     EXAMPLES_RESOURCE_NAME,
     'weather://examples/en',
     {
+      title: 'Example Queries',
       description: EXAMPLES_RESOURCE_DESCRIPTION,
       mimeType: 'application/json',
     },
@@ -186,36 +238,16 @@ export function createMcpServer(config: ServerConfig): McpServer {
 
   logger.debug('Registered examples resource', { uri: 'weather://examples/en' });
 
-  // Create clients for tools
-  const proxyClient = new ProxyClient(
-    config.metnoProxyBaseUrl,
-    config.metnoTimeoutMs
-  );
-
-  const frostClient = new FrostClient({
-    baseUrl: config.frostBaseUrl,
-    clientId: config.frostClientId,
-    timeout: config.frostTimeoutMs,
-  });
-
-  // Create PlacesDB for Norway place resolution (Phase 7)
-  let placesDB: PlacesDB | null = null;
-  try {
-    placesDB = new PlacesDB(config.placesDbPath);
-    logger.info('PlacesDB initialized successfully');
-  } catch (error) {
-    logger.warn('PlacesDB not available - places_resolve_name tool will be disabled', {
-      error,
-    });
-  }
-
   // Register weather data tools
   server.registerTool(
     'weather_get_location_forecast',
     {
+      title: 'Location Forecast',
       description:
         'Get weather forecast from MET Norway Locationforecast: worldwide, best quality in the Nordic region (coarser global model elsewhere; the response then says so). Returns hourly weather data including temperature and "feels like" temperature, wind and gusts, precipitation with its likely range and probability, thunder probability, humidity and dew point, air pressure, UV index, total cloud cover plus low/medium/high cloud layers, fog, and conditions. Hourly for about 2.5 days, then 6-hourly up to about 10 days.',
       inputSchema: LocationForecastInputSchema,
+      outputSchema: LocationForecastOutputSchema,
+      annotations: { readOnlyHint: true, openWorldHint: true },
     },
     wrapTool('weather_get_location_forecast', async (args: unknown) => {
       const input = LocationForecastInputSchema.parse(args);
@@ -228,9 +260,12 @@ export function createMcpServer(config: ServerConfig): McpServer {
   server.registerTool(
     'weather_get_nowcast',
     {
+      title: 'Nowcast (next 2 hours)',
       description:
         'Get 2-hour short-term precipitation forecast for Nordic region using MET Norway Nowcast API. Optimized for answering "will it rain in the next 2 hours?"',
       inputSchema: NowcastInputSchema,
+      outputSchema: NowcastOutputSchema,
+      annotations: { readOnlyHint: true, openWorldHint: true },
     },
     wrapTool('weather_get_nowcast', async (args: unknown) => {
       const input = NowcastInputSchema.parse(args);
@@ -243,9 +278,12 @@ export function createMcpServer(config: ServerConfig): McpServer {
   server.registerTool(
     'weather_get_air_quality',
     {
+      title: 'Air Quality',
       description:
         'Get air quality forecast and AQI (Air Quality Index) for Norwegian locations using MET Norway Air Quality API. Includes pollutant levels (PM2.5, PM10, NO2, O3) and health advice.',
       inputSchema: AirQualityInputSchema,
+      outputSchema: AirQualityOutputSchema,
+      annotations: { readOnlyHint: true, openWorldHint: true },
     },
     wrapTool('weather_get_air_quality', async (args: unknown) => {
       const input = AirQualityInputSchema.parse(args);
@@ -258,9 +296,12 @@ export function createMcpServer(config: ServerConfig): McpServer {
   server.registerTool(
     'weather_get_marine_conditions',
     {
+      title: 'Marine Conditions',
       description:
         'Get marine weather conditions for coastal Norway only (Oslo Fjord and Western Norway) using MET Norway Oceanforecast API. Returns wave height, water temperature, currents, and risk assessment for different vessel types.',
       inputSchema: MarineConditionsInputSchema,
+      outputSchema: MarineConditionsOutputSchema,
+      annotations: { readOnlyHint: true, openWorldHint: true },
     },
     wrapTool('weather_get_marine_conditions', async (args: unknown) => {
       const input = MarineConditionsInputSchema.parse(args);
@@ -270,27 +311,39 @@ export function createMcpServer(config: ServerConfig): McpServer {
 
   logger.debug('Registered marine conditions tool');
 
-  server.registerTool(
-    'weather_get_recent_observations',
-    {
-      description:
-        'Get recent observed weather data from MET Norway Frost API (weather stations in Norway and Svalbard). Returns actual measurements from weather stations including temperature, wind, precipitation, and more. Supports both station ID and coordinate-based queries.',
-      inputSchema: RecentObservationsInputSchema,
-    },
-    wrapTool('weather_get_recent_observations', async (args: unknown) => {
-      const input = RecentObservationsInputSchema.parse(args);
-      return handleRecentObservations(input, frostClient);
-    })
-  );
+  // Frost requires a client ID; without one the tool would always fail,
+  // so it is only offered when configured
+  if (config.frostClientId) {
+    server.registerTool(
+      'weather_get_recent_observations',
+      {
+        title: 'Recent Observations',
+        description:
+          'Get recent observed weather data from MET Norway Frost API (weather stations in Norway and Svalbard). Returns actual measurements from weather stations including temperature, wind, precipitation, and more. Supports both station ID and coordinate-based queries.',
+        inputSchema: RecentObservationsInputSchema,
+        outputSchema: RecentObservationsOutputSchema,
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
+      wrapTool('weather_get_recent_observations', async (args: unknown) => {
+        const input = RecentObservationsInputSchema.parse(args);
+        return handleRecentObservations(input, frostClient);
+      })
+    );
 
-  logger.debug('Registered recent observations tool');
+    logger.debug('Registered recent observations tool');
+  } else {
+    logger.debug('Skipping weather_get_recent_observations (FROST_CLIENT_ID not set)');
+  }
 
   server.registerTool(
     'weather_get_alerts',
     {
+      title: 'Weather Warnings',
       description:
         'Get official MET Norway weather warnings (MetAlerts) for a location in Norway, Norwegian sea areas or Svalbard: e.g. wind/gale, snow, ice, rain and flooding, avalanche danger, storm surge, forest fire danger. Returns event, awareness level (yellow/orange/red), validity period, affected area, description, instructions and consequences, most serious first. Optional timeWindow limits to warnings valid in that period. Use places_resolve_name first for place names.',
       inputSchema: AlertsInputSchema,
+      outputSchema: AlertsOutputSchema,
+      annotations: { readOnlyHint: true, openWorldHint: true },
     },
     wrapTool('weather_get_alerts', async (args: unknown) => {
       const input = AlertsInputSchema.parse(args);
@@ -303,9 +356,12 @@ export function createMcpServer(config: ServerConfig): McpServer {
   server.registerTool(
     'weather_get_sun_moon',
     {
+      title: 'Sun and Moon',
       description:
         'Get sun and moon data for any place in the world and dates (up to 31 days, any year), beyond the weather forecast range: sunrise, sunset, day length, civil/nautical/astronomical twilight, the astronomical darkness of each night and how many of its hours are moon-free, moonrise, moonset, moon phase and illumination, plus dates of new moon, first quarter, full moon and last quarter. Use for planning dark-sky observing around the new moon, or daylight questions. Times are UTC. Use places_resolve_name first for place names.',
       inputSchema: SunMoonInputSchema,
+      outputSchema: SunMoonOutputSchema,
+      annotations: { readOnlyHint: true, openWorldHint: true },
     },
     wrapTool('weather_get_sun_moon', async (args: unknown) => {
       const input = SunMoonInputSchema.parse(args);
@@ -319,9 +375,12 @@ export function createMcpServer(config: ServerConfig): McpServer {
   server.registerTool(
     'weather_assess_outdoor_activity_window',
     {
+      title: 'Outdoor Activity Planner',
       description:
         'Assess weather conditions for outdoor activities (worldwide, best quality in the Nordic region; includes MET warnings in Norway). Scores each hour based on activity-specific thresholds (temperature, wind, precipitation) and identifies best time windows. Supports running, cycling, hiking, kids playground, commuting, or custom preferences.',
       inputSchema: AssessOutdoorActivityInputSchema,
+      outputSchema: AssessOutdoorActivityOutputSchema,
+      annotations: { readOnlyHint: true, openWorldHint: true },
     },
     wrapTool('weather_assess_outdoor_activity_window', async (args: unknown) => {
       const input = AssessOutdoorActivityInputSchema.parse(args);
@@ -334,9 +393,12 @@ export function createMcpServer(config: ServerConfig): McpServer {
   server.registerTool(
     'weather_assess_stargazing_window',
     {
+      title: 'Stargazing Planner',
       description:
         'Assess conditions for stargazing or telescope observing at a location (worldwide, best quality in the Nordic region; includes MET warnings in Norway). For each night: sunset, sunrise, astronomical darkness (dusk/dawn), moonrise, moonset, moon phase and illumination. Rates each dark hour (excellent/good/fair/poor) from cloud cover (incl. high cloud), fog, moonlight, darkness and wind, flags dew risk on optics, and lists the best windows. Target deep_sky (needs full darkness, no moon) or planets_moon. Times are UTC. Use places_resolve_name first for place names.',
       inputSchema: AssessStargazingInputSchema,
+      outputSchema: AssessStargazingOutputSchema,
+      annotations: { readOnlyHint: true, openWorldHint: true },
     },
     wrapTool('weather_assess_stargazing_window', async (args: unknown) => {
       const input = AssessStargazingInputSchema.parse(args);
@@ -349,9 +411,12 @@ export function createMcpServer(config: ServerConfig): McpServer {
   server.registerTool(
     'weather_assess_marine_trip_risk',
     {
+      title: 'Marine Trip Risk',
       description:
         'Assess risk for marine trips along a route in coastal Norway (Oslo Fjord and Western Norway). Evaluates marine conditions at multiple waypoints, identifies risk hotspots, includes official MET weather warnings (e.g. gale) for the route, and provides overall trip risk assessment with recommendations. Supports different vessel types.',
       inputSchema: AssessMarineTripInputSchema,
+      outputSchema: AssessMarineTripOutputSchema,
+      annotations: { readOnlyHint: true, openWorldHint: true },
     },
     wrapTool('weather_assess_marine_trip_risk', async (args: unknown) => {
       const input = AssessMarineTripInputSchema.parse(args);
@@ -363,16 +428,20 @@ export function createMcpServer(config: ServerConfig): McpServer {
 
   // Register places tool and resources (Phase 7)
   if (placesDB) {
+    const db = placesDB;
     server.registerTool(
       'places_resolve_name',
       {
+        title: 'Norwegian Place Search',
         description:
           'Resolve Norwegian place names to geographic coordinates using Kartverket Stedsnavn (official place names register). Returns ranked matches with confidence scores. Use this before weather tools when user provides a Norwegian place name instead of coordinates.',
         inputSchema: PlaceResolveInputSchema,
+        outputSchema: PlaceResolveOutputSchema,
+        annotations: { readOnlyHint: true, openWorldHint: false },
       },
       wrapTool('places_resolve_name', async (args: unknown) => {
         const input = PlaceResolveInputSchema.parse(args);
-        return handlePlaceResolve(input, placesDB!);
+        return handlePlaceResolve(input, db);
       })
     );
 
@@ -382,6 +451,7 @@ export function createMcpServer(config: ServerConfig): McpServer {
       PLACES_LICENSE_NAME,
       PLACES_LICENSE_URI,
       {
+        title: 'Kartverket Place Names License',
         description: PLACES_LICENSE_DESCRIPTION,
         mimeType: 'text/markdown',
       },
@@ -394,23 +464,25 @@ export function createMcpServer(config: ServerConfig): McpServer {
       GAZETTEER_INFO_NAME,
       GAZETTEER_INFO_URI,
       {
+        title: 'Place Database Info',
         description: GAZETTEER_INFO_DESCRIPTION,
         mimeType: 'application/json',
       },
-      () => readGazetteerInfoResource(placesDB!)
+      () => readGazetteerInfoResource(db)
     );
 
     logger.debug('Registered gazetteer info resource', { uri: GAZETTEER_INFO_URI });
   } else {
-    logger.info('Skipping places_resolve_name tool registration (database not available)');
+    logger.debug('Skipping places_resolve_name tool registration (database not available)');
   }
 
   // Register prompts
   server.registerPrompt(
     PLAN_OUTDOOR_EVENT_PROMPT_NAME,
     {
+      title: 'Plan an Outdoor Event',
       description: PLAN_OUTDOOR_EVENT_PROMPT_DESCRIPTION,
-      argsSchema: PlanOutdoorEventArgsSchema.shape as any,
+      argsSchema: PlanOutdoorEventArgsSchema,
     },
     async (args: unknown) => {
       const input = PlanOutdoorEventArgsSchema.parse(args);
@@ -423,8 +495,9 @@ export function createMcpServer(config: ServerConfig): McpServer {
   server.registerPrompt(
     CHECK_MARINE_TRIP_PROMPT_NAME,
     {
+      title: 'Check a Marine Trip',
       description: CHECK_MARINE_TRIP_PROMPT_DESCRIPTION,
-      argsSchema: CheckMarineTripArgsSchema.shape as any,
+      argsSchema: CheckMarineTripArgsSchema,
     },
     async (args: unknown) => {
       const input = CheckMarineTripArgsSchema.parse(args);
@@ -437,8 +510,9 @@ export function createMcpServer(config: ServerConfig): McpServer {
   server.registerPrompt(
     AIR_QUALITY_ADVICE_PROMPT_NAME,
     {
+      title: 'Air Quality Advice',
       description: AIR_QUALITY_ADVICE_PROMPT_DESCRIPTION,
-      argsSchema: AirQualityAdviceArgsSchema.shape as any,
+      argsSchema: AirQualityAdviceArgsSchema,
     },
     async (args: unknown) => {
       const input = AirQualityAdviceArgsSchema.parse(args);
@@ -448,10 +522,8 @@ export function createMcpServer(config: ServerConfig): McpServer {
 
   logger.debug('Registered air_quality_advice prompt');
 
-  logger.info('MCP server created successfully', {
-    tools: 8,
+  logger.debug('MCP server instance created', {
     resources: placesDB ? 7 : 5,
-    prompts: 3,
   });
 
   return server;
