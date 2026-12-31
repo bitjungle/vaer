@@ -77,27 +77,40 @@ def extract_places(conn):
     # Build type filter
     type_placeholders = ','.join(['%s'] * len(INCLUDED_TYPES))
 
+    # Places are stored either as a single point (posisjon) or as several
+    # points (multipunkt). Many cities and towns, including Oslo and Skien,
+    # only have multipunkt. Their points lie within about 1 km of each other,
+    # so the centroid is used as the position.
     query = f"""
+    WITH located AS (
+        SELECT
+            objid,
+            lokalid,
+            navneobjekttype,
+            ST_Transform(COALESCE(posisjon, ST_Centroid(multipunkt)), 4326) AS point
+        FROM sted
+        WHERE posisjon IS NOT NULL OR multipunkt IS NOT NULL
+    )
     SELECT DISTINCT
         s.lokalid as ssr_id,
         sm.komplettskrivemate as primary_name,
+        sn.stedsnavnnummer as name_order,
         sm.skrivematestatus as name_status,
         s.navneobjekttype as object_type,
-        ST_Y(ST_Transform(s.posisjon, 4326)) as lat,
-        ST_X(ST_Transform(s.posisjon, 4326)) as lon,
+        ST_Y(s.point) as lat,
+        ST_X(s.point) as lon,
         k.kommunenummer as municipality_code,
         k.kommunenavn as municipality_name,
         k.fylkesnavn as county_name,
         false as representasjonspunkt
-    FROM sted_posisjon s
+    FROM located s
     JOIN stedsnavn sn ON sn.sted_fk = s.objid
     JOIN skrivemate sm ON sm.stedsnavn_fk = sn.objid
     LEFT JOIN kommune k ON k.sted_fk = s.objid
     WHERE s.navneobjekttype IN ({type_placeholders})
       AND sm.komplettskrivemate IS NOT NULL
-      AND s.posisjon IS NOT NULL
       AND sm.skrivematenummer = 1
-    ORDER BY k.kommunenummer, sm.komplettskrivemate;
+    ORDER BY s.lokalid, k.kommunenummer, sn.stedsnavnnummer, sm.komplettskrivemate;
     """
 
     cursor = conn.cursor(cursor_factory=RealDictCursor)
@@ -107,6 +120,33 @@ def extract_places(conn):
     print(f"✓ Extracted {len(records)} place records")
 
     return records
+
+def group_names_by_place(records):
+    """Merge rows for the same place (ssr_id) into one record.
+
+    A place can have several names (e.g. Norwegian, Sámi and Kven, or
+    historical names) and can lie in more than one municipality, which gives
+    one row per combination. The first name (lowest stedsnavnnummer) becomes
+    the primary name, the others become alternative names, and the first
+    municipality is kept. Expects rows ordered by ssr_id, municipality and
+    name order.
+    """
+    places = {}
+    for record in records:
+        place = places.get(record['ssr_id'])
+        if place is None:
+            places[record['ssr_id']] = {**record, 'alt_names': []}
+        elif (record['primary_name'] != place['primary_name']
+              and record['primary_name'] not in place['alt_names']):
+            place['alt_names'].append(record['primary_name'])
+
+    grouped = sorted(
+        places.values(),
+        key=lambda p: (p['municipality_code'] or '', p['primary_name']),
+    )
+    with_alt = sum(1 for p in grouped if p['alt_names'])
+    print(f"✓ Grouped into {len(grouped)} places ({with_alt} with alternative names)")
+    return grouped
 
 def calculate_importance(record):
     """Calculate importance score (0-10) based on place type and other factors"""
@@ -157,7 +197,10 @@ def transform_records(records):
         transformed_record = {
             'ssr_id': record['ssr_id'],
             'primary_name': record['primary_name'],
-            'alt_names': None,  # TODO: Extract from alternative name fields if available
+            'alt_names': (
+                json.dumps(record['alt_names'], ensure_ascii=False)
+                if record['alt_names'] else None
+            ),
             'lat': round(record['lat'], 6),
             'lon': round(record['lon'], 6),
             'place_class': place_class,
@@ -175,8 +218,9 @@ def transform_records(records):
         if key in seen_names:
             # Keep the one with higher importance
             if importance > seen_names[key]['importance_score']:
-                transformed[seen_names[key]['index']] = transformed_record
-                seen_names[key] = {'importance_score': importance, 'index': len(transformed) - 1}
+                index = seen_names[key]['index']
+                transformed[index] = transformed_record
+                seen_names[key] = {'importance_score': importance, 'index': index}
         else:
             seen_names[key] = {'importance_score': importance, 'index': len(transformed)}
             transformed.append(transformed_record)
@@ -211,8 +255,11 @@ def main():
         # Extract
         records = extract_places(conn)
 
+        # One record per place, with alternative names
+        places = group_names_by_place(records)
+
         # Transform
-        transformed = transform_records(records)
+        transformed = transform_records(places)
 
         # Export
         output_path = '/data/places_staging.csv'

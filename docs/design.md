@@ -67,7 +67,7 @@ MCP Client (Claude Desktop, IDE, custom app)
 
 * **Places Database** (`data/places.db`)
 
-  * Read-only SQLite database with 28,115 Norwegian place records
+  * Read-only SQLite database with 31,839 Norwegian place records
   * FTS5 full-text search index for fuzzy matching
   * Derived from Kartverket Stedsnavn via offline ETL pipeline
   * Never requires network access
@@ -119,7 +119,7 @@ Both transports MUST expose identical capabilities.
 
 2. **Coverage**
 
-   * 28,115 Norwegian places (as-built)
+   * 31,839 Norwegian places (as-built)
    * Place types: cities (by), towns (tettsted), villages (bygdelagBygd), districts (bydel), settlements (tettbebyggelse), farms (gard)
    * Municipality and county metadata
    * Coordinates in WGS84 (EPSG:4326)
@@ -659,7 +659,7 @@ Metadata about the places database:
 * **dataset_version**: Stedsnavn source dataset identifier
 * **projection_source**: EUREF89 UTM Zone 33 (EPSG:25833)
 * **projection_runtime**: WGS84 (EPSG:4326)
-* **record_count**: 28,115 (as-built)
+* **record_count**: 31,839 (as-built)
 * **build_date**: ISO timestamp of ETL execution
 * **place_types**: List of included types with counts
 * **coverage**: "Norway only"
@@ -937,7 +937,7 @@ docker compose -f docker-compose.etl.yml up
 
 3. **SQLite Export** (`03_export_sqlite.py`)
    * Creates `data/places.db` (6.09 MB)
-   * Inserts 28,115 unique places
+   * Inserts 31,839 unique places
    * Creates FTS5 index with unicode61 tokenizer for Norwegian characters
    * Adds metadata table with build info
 

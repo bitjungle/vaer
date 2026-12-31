@@ -207,7 +207,7 @@ METNO_PROXY_BASE_URL=http://localhost:8080 \
 
 ## Optional: Places Database Setup
 
-The places database enables Norwegian place name resolution (28,115 locations).
+The places database enables Norwegian place name resolution (31,839 locations).
 
 ### Run ETL Pipeline
 
@@ -234,7 +234,7 @@ ls -lh ../../data/places.db
 
 # Check record count
 sqlite3 ../../data/places.db "SELECT COUNT(*) FROM places;"
-# Expected: 28115
+# Expected: 31839
 ```
 
 ### Test Places Integration
@@ -610,7 +610,7 @@ Once the full stack is running, you have:
 - **Air Quality**: Norway only
 - **Marine**: Oslo/Western Norway coastal areas
 - **Observations**: Norway (requires Frost API credentials)
-- **Places**: Norway (28,115 locations)
+- **Places**: Norway (31,839 locations)
 
 ## Next Steps
 
