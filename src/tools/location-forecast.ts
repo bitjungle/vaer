@@ -63,6 +63,33 @@ export const WeatherPointSchema = z.object({
   relative_humidity_unit: z.literal('%').optional(),
   cloud_area_fraction: z.number().optional(),
   cloud_area_fraction_unit: z.literal('%').optional(),
+  cloud_area_fraction_low: z
+    .number()
+    .optional()
+    .describe('Low cloud cover (below about 2 km)'),
+  cloud_area_fraction_low_unit: z.literal('%').optional(),
+  cloud_area_fraction_medium: z
+    .number()
+    .optional()
+    .describe('Medium cloud cover (about 2-6 km)'),
+  cloud_area_fraction_medium_unit: z.literal('%').optional(),
+  cloud_area_fraction_high: z
+    .number()
+    .optional()
+    .describe('High cloud cover (above about 6 km), e.g. thin cirrus'),
+  cloud_area_fraction_high_unit: z.literal('%').optional(),
+  fog_area_fraction: z
+    .number()
+    .optional()
+    .describe('Fog cover; only in the hourly part of the forecast'),
+  fog_area_fraction_unit: z.literal('%').optional(),
+  dew_point_temperature: z.number().optional(),
+  dew_point_temperature_unit: z.literal('C').optional(),
+  wind_speed_of_gust: z
+    .number()
+    .optional()
+    .describe('Wind gusts; only in the hourly part of the forecast'),
+  wind_speed_of_gust_unit: z.literal('m/s').optional(),
   symbol_code: z.string(),
   air_temperature_p10: z.number().optional(),
   air_temperature_p90: z.number().optional(),
@@ -100,15 +127,21 @@ export type LocationForecastOutput = z.infer<
 >;
 
 /**
- * MET API Locationforecast response types (compact format)
+ * MET API Locationforecast response types (complete format)
  */
 interface MetInstant {
   details: {
     air_temperature?: number;
     wind_speed?: number;
+    wind_speed_of_gust?: number;
     wind_from_direction?: number;
     relative_humidity?: number;
+    dew_point_temperature?: number;
     cloud_area_fraction?: number;
+    cloud_area_fraction_low?: number;
+    cloud_area_fraction_medium?: number;
+    cloud_area_fraction_high?: number;
+    fog_area_fraction?: number;
     air_temperature_percentile_10?: number;
     air_temperature_percentile_90?: number;
   };
@@ -196,6 +229,24 @@ function transformMetResponse(
       cloud_area_fraction: instant.cloud_area_fraction,
       cloud_area_fraction_unit:
         instant.cloud_area_fraction !== undefined ? '%' : undefined,
+      cloud_area_fraction_low: instant.cloud_area_fraction_low,
+      cloud_area_fraction_low_unit:
+        instant.cloud_area_fraction_low !== undefined ? '%' : undefined,
+      cloud_area_fraction_medium: instant.cloud_area_fraction_medium,
+      cloud_area_fraction_medium_unit:
+        instant.cloud_area_fraction_medium !== undefined ? '%' : undefined,
+      cloud_area_fraction_high: instant.cloud_area_fraction_high,
+      cloud_area_fraction_high_unit:
+        instant.cloud_area_fraction_high !== undefined ? '%' : undefined,
+      fog_area_fraction: instant.fog_area_fraction,
+      fog_area_fraction_unit:
+        instant.fog_area_fraction !== undefined ? '%' : undefined,
+      dew_point_temperature: instant.dew_point_temperature,
+      dew_point_temperature_unit:
+        instant.dew_point_temperature !== undefined ? 'C' : undefined,
+      wind_speed_of_gust: instant.wind_speed_of_gust,
+      wind_speed_of_gust_unit:
+        instant.wind_speed_of_gust !== undefined ? 'm/s' : undefined,
       symbol_code: symbolCode,
     };
 
@@ -270,7 +321,8 @@ export async function handleLocationForecast(
       params.append('altitude', input.location.altitude.toString());
     }
 
-    const path = `/weatherapi/locationforecast/2.0/compact?${params.toString()}`;
+    // "complete" adds cloud layers, fog, dew point, gusts and percentiles
+    const path = `/weatherapi/locationforecast/2.0/complete?${params.toString()}`;
 
     // Call MET API via proxy
     const response = await proxyClient.fetch<MetLocationForecastResponse>(

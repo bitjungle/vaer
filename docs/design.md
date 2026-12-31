@@ -87,7 +87,7 @@ Both transports MUST expose identical capabilities.
 
 1. **Location Forecasts**
 
-   * Short/medium-range forecast up to 9 days using Locationforecast/2.0 `compact` JSON.([api.met.no][6])
+   * Short/medium-range forecast up to 9 days using Locationforecast/2.0 `complete` JSON.([api.met.no][6])
 2. **Nowcast**
 
    * High-frequency (5-min) precipitation/conditions up to 2 hours for Nordic coordinates.([api.met.no][7])
@@ -182,8 +182,11 @@ Both transports MUST expose identical capabilities.
   * `wind_speed` (m/s)
   * `wind_direction` (deg)
   * `precipitation_rate` (mm/h)
+  * `relative_humidity` (%), `dew_point_temperature` (°C)
+  * `cloud_area_fraction` (%), plus `cloud_area_fraction_low` / `_medium` / `_high` (%)
+  * `fog_area_fraction` (%) and `wind_speed_of_gust` (m/s), hourly part of the forecast only
   * `symbol_code` (MET icon code)
-  * Optionally: probability/percentiles if available.
+  * Optionally (`includeProbabilistic`): `air_temperature_p10` / `_p90`
 * **ComfortScore**
 
   * `score: "good" | "ok" | "poor"`
@@ -254,7 +257,7 @@ Tools should follow MCP’s tools mechanism and schemas as described in the 2025
 ### 6.2 Tool: `weather.get_location_forecast`
 
 **Purpose**
-Retrieve an opinionated hourly forecast using Locationforecast/2.0 `compact` JSON, normalized to a simple time series.([api.met.no][6])
+Retrieve an opinionated hourly forecast using Locationforecast/2.0 `complete` JSON, normalized to a simple time series.([api.met.no][6])
 
 **Input schema (conceptual)**
 
@@ -361,7 +364,7 @@ Retrieve an opinionated hourly forecast using Locationforecast/2.0 `compact` JSO
 
 **Behavior**
 
-* Maps to `GET /weatherapi/locationforecast/2.0/compact` on `metno-proxy`.
+* Maps to `GET /weatherapi/locationforecast/2.0/complete` on `metno-proxy`. `complete` (rather than `compact`) provides cloud layers, fog, dew point, gusts and percentiles.
 * Applies optional down-sampling to `3-hourly` if requested.
 * Populates `cached` and `ageSeconds` from proxy headers (e.g. `X-Proxy-Cache` and `Age`).
 * Validates MET constraints (e.g., coordinates, altitude guidance).([MET Weather API][9])
