@@ -59,6 +59,35 @@ export const WeatherPointSchema = z.object({
   wind_direction_unit: z.literal('degrees').optional(),
   precipitation_rate: z.number().optional(),
   precipitation_unit: z.literal('mm/h').optional(),
+  precipitation_rate_min: z
+    .number()
+    .optional()
+    .describe('Lower end of the likely precipitation (mm/h); hourly part only'),
+  precipitation_rate_max: z
+    .number()
+    .optional()
+    .describe('Upper end of the likely precipitation (mm/h); hourly part only'),
+  probability_of_precipitation: z
+    .number()
+    .optional()
+    .describe('Chance of precipitation in the next hour (%); hourly part only'),
+  probability_of_precipitation_unit: z.literal('%').optional(),
+  probability_of_thunder: z
+    .number()
+    .optional()
+    .describe('Chance of thunder in the next hour (%); hourly part only'),
+  probability_of_thunder_unit: z.literal('%').optional(),
+  apparent_air_temperature: z
+    .number()
+    .optional()
+    .describe('"Feels like" temperature, including wind chill'),
+  apparent_air_temperature_unit: z.literal('C').optional(),
+  air_pressure_at_sea_level: z.number().optional(),
+  air_pressure_at_sea_level_unit: z.literal('hPa').optional(),
+  ultraviolet_index_clear_sky: z
+    .number()
+    .optional()
+    .describe('UV index assuming clear sky (dimensionless); hourly part only'),
   relative_humidity: z.number().optional(),
   relative_humidity_unit: z.literal('%').optional(),
   cloud_area_fraction: z.number().optional(),
@@ -142,6 +171,9 @@ interface MetInstant {
     cloud_area_fraction_medium?: number;
     cloud_area_fraction_high?: number;
     fog_area_fraction?: number;
+    apparent_air_temperature?: number;
+    air_pressure_at_sea_level?: number;
+    ultraviolet_index_clear_sky?: number;
     air_temperature_percentile_10?: number;
     air_temperature_percentile_90?: number;
   };
@@ -153,6 +185,10 @@ interface MetNext1Hours {
   };
   details?: {
     precipitation_amount?: number;
+    precipitation_amount_min?: number;
+    precipitation_amount_max?: number;
+    probability_of_precipitation?: number;
+    probability_of_thunder?: number;
   };
 }
 
@@ -247,6 +283,21 @@ function transformMetResponse(
       wind_speed_of_gust: instant.wind_speed_of_gust,
       wind_speed_of_gust_unit:
         instant.wind_speed_of_gust !== undefined ? 'm/s' : undefined,
+      precipitation_rate_min: next1h?.details?.precipitation_amount_min,
+      precipitation_rate_max: next1h?.details?.precipitation_amount_max,
+      probability_of_precipitation: next1h?.details?.probability_of_precipitation,
+      probability_of_precipitation_unit:
+        next1h?.details?.probability_of_precipitation !== undefined ? '%' : undefined,
+      probability_of_thunder: next1h?.details?.probability_of_thunder,
+      probability_of_thunder_unit:
+        next1h?.details?.probability_of_thunder !== undefined ? '%' : undefined,
+      apparent_air_temperature: instant.apparent_air_temperature,
+      apparent_air_temperature_unit:
+        instant.apparent_air_temperature !== undefined ? 'C' : undefined,
+      air_pressure_at_sea_level: instant.air_pressure_at_sea_level,
+      air_pressure_at_sea_level_unit:
+        instant.air_pressure_at_sea_level !== undefined ? 'hPa' : undefined,
+      ultraviolet_index_clear_sky: instant.ultraviolet_index_clear_sky,
       symbol_code: symbolCode,
     };
 
@@ -321,7 +372,8 @@ export async function handleLocationForecast(
       params.append('altitude', input.location.altitude.toString());
     }
 
-    // "complete" adds cloud layers, fog, dew point, gusts and percentiles
+    // "complete" adds cloud layers, fog, dew point, gusts, probabilities,
+    // UV, "feels like" temperature, pressure and percentiles
     const path = `/weatherapi/locationforecast/2.0/complete?${params.toString()}`;
 
     // Call MET API via proxy

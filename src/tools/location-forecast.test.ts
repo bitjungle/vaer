@@ -37,11 +37,20 @@ const metResponse = {
               cloud_area_fraction_medium: 1.2,
               cloud_area_fraction_high: 11.8,
               fog_area_fraction: 0,
+              apparent_air_temperature: -6.8,
+              air_pressure_at_sea_level: 1021.4,
+              ultraviolet_index_clear_sky: 0,
             },
           },
           next_1_hours: {
             summary: { symbol_code: 'clearsky_night' },
-            details: { precipitation_amount: 0 },
+            details: {
+              precipitation_amount: 0,
+              precipitation_amount_min: 0,
+              precipitation_amount_max: 0.3,
+              probability_of_precipitation: 12.5,
+              probability_of_thunder: 0.4,
+            },
           },
         },
       },
@@ -114,6 +123,30 @@ describe('handleLocationForecast field mapping', () => {
       wind_speed_of_gust: 4.5,
       wind_speed_of_gust_unit: 'm/s',
     });
+  });
+
+  it('returns probabilities, "feels like", pressure, UV and precipitation range', async () => {
+    const [hour] = await run();
+    expect(hour).toMatchObject({
+      probability_of_precipitation: 12.5,
+      probability_of_precipitation_unit: '%',
+      probability_of_thunder: 0.4,
+      probability_of_thunder_unit: '%',
+      precipitation_rate_min: 0,
+      precipitation_rate_max: 0.3,
+      apparent_air_temperature: -6.8,
+      apparent_air_temperature_unit: 'C',
+      air_pressure_at_sea_level: 1021.4,
+      air_pressure_at_sea_level_unit: 'hPa',
+      ultraviolet_index_clear_sky: 0,
+    });
+  });
+
+  it('leaves out hourly-only probabilities in the 6-hourly part', async () => {
+    const [, later] = await run();
+    expect(later.probability_of_precipitation).toBeUndefined();
+    expect(later.probability_of_thunder).toBeUndefined();
+    expect(later.probability_of_thunder_unit).toBeUndefined();
   });
 
   it('leaves out fog and gusts (and their units) where MET has none', async () => {

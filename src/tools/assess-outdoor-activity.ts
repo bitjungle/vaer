@@ -83,6 +83,9 @@ export const ComfortSlotSchema = z.object({
   wind_speed_unit: z.literal('m/s'),
   precipitation_rate: z.number(),
   precipitation_unit: z.literal('mm/h'),
+  probability_of_precipitation: z.number().optional(),
+  probability_of_thunder: z.number().optional(),
+  probability_unit: z.literal('%').optional(),
   temperature_ok: z.boolean(),
   wind_ok: z.boolean(),
   precipitation_ok: z.boolean(),
@@ -204,6 +207,9 @@ function getThresholds(
   return baseThresholds;
 }
 
+/** Thunder probability (%) at which an hour is rated poor, for safety */
+const THUNDER_RISK_PERCENT = 30;
+
 /**
  * Assess comfort score for a single time slot
  */
@@ -212,7 +218,8 @@ function assessComfort(
   windSpeed: number,
   precipitationRate: number,
   thresholds: ActivityThresholds,
-  avoidAllRain: boolean
+  avoidAllRain: boolean,
+  thunderProbability?: number
 ): {
   score: ComfortScoreType;
   temperature_ok: boolean;
@@ -235,13 +242,16 @@ function assessComfort(
     (ok) => !ok
   ).length;
 
+  const thunderRisk =
+    thunderProbability !== undefined && thunderProbability >= THUNDER_RISK_PERCENT;
+
   let score: ComfortScoreType;
-  if (issueCount === 0) {
-    score = 'good';
+  if (thunderRisk || issueCount >= 2) {
+    score = 'poor';
   } else if (issueCount === 1) {
     score = 'ok';
   } else {
-    score = 'poor';
+    score = 'good';
   }
 
   // Generate reason
@@ -262,6 +272,10 @@ function assessComfort(
     } else {
       issues.push('heavy rain');
     }
+  }
+
+  if (thunderRisk) {
+    issues.push(`thunder risk (${thunderProbability}%)`);
   }
 
   let reason: string;
@@ -406,7 +420,8 @@ export async function handleAssessOutdoorActivity(
         hour.wind_speed,
         hour.precipitation_rate ?? 0,
         thresholds,
-        avoidAllRain
+        avoidAllRain,
+        hour.probability_of_thunder
       );
 
       slots.push({
@@ -418,6 +433,10 @@ export async function handleAssessOutdoorActivity(
         wind_speed_unit: 'm/s' as const,
         precipitation_rate: hour.precipitation_rate ?? 0,
         precipitation_unit: 'mm/h' as const,
+        probability_of_precipitation: hour.probability_of_precipitation,
+        probability_of_thunder: hour.probability_of_thunder,
+        probability_unit:
+          hour.probability_of_precipitation !== undefined ? ('%' as const) : undefined,
         temperature_ok: assessment.temperature_ok,
         wind_ok: assessment.wind_ok,
         precipitation_ok: assessment.precipitation_ok,

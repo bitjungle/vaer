@@ -202,6 +202,8 @@ Both transports MUST expose identical capabilities.
   * `relative_humidity` (%), `dew_point_temperature` (°C)
   * `cloud_area_fraction` (%), plus `cloud_area_fraction_low` / `_medium` / `_high` (%)
   * `fog_area_fraction` (%) and `wind_speed_of_gust` (m/s), hourly part of the forecast only
+  * `probability_of_precipitation` and `probability_of_thunder` (%, next hour), `precipitation_rate_min` / `_max` (mm/h), `ultraviolet_index_clear_sky`: hourly part only
+  * `apparent_air_temperature` (°C, "feels like") and `air_pressure_at_sea_level` (hPa)
   * `symbol_code` (MET icon code)
   * Optionally (`includeProbabilistic`): `air_temperature_p10` / `_p90`
 * **ComfortScore**
@@ -549,7 +551,8 @@ Opinionated “service” tool: given an activity and time window, compute comfo
 
   * Running: prefer temperature 5–20°C, wind < 10 m/s, no heavy rain.
   * Kids playground: prefer > 5°C, no heavy rain, moderate wind.
-* Returns hourly list of `ComfortScore` + recommended best slots.
+* A thunder probability of 30% or more makes an hour `poor` ("thunder risk"), for safety.
+* Returns hourly list of `ComfortScore` (with precipitation and thunder probability) + recommended best slots.
 
 **Output**
 

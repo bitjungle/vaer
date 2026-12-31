@@ -37,22 +37,13 @@ Priorities below follow from that, and from what MET actually offers. See [MET A
 | Docs: focus on MET data for weather and amateur astronomy; MET API usage audit | #7 |
 | `weather_get_alerts` (MetAlerts 2.0); warnings in the outdoor and stargazing assessments | #8 |
 | `weather_get_sun_moon`: sun, twilight, darkness and moon for any date, up to 31 days | #9 |
+| Location forecast: precipitation and thunder probability, UV, "feels like", pressure; thunder risk in the outdoor assessment | #9 |
 
 ---
 
 ## P0: Next Up
 
-### 1. More Forecast Fields for General Users
-
-**Why:** VÆR already fetches these from Locationforecast `complete`, but drops them.
-
-**Scope**
-
-- Add `probability_of_precipitation`, `probability_of_thunder`, `precipitation_amount_min/max`, `ultraviolet_index_clear_sky`, `apparent_air_temperature` ("feels like"), `air_pressure_at_sea_level` to `weather_get_location_forecast`
-- Use precipitation and thunder probability in `weather_assess_outdoor_activity_window`
-- Small change; same pattern as PR #5
-
-### 2. Warnings for Marine Trips
+### 1. Warnings for Marine Trips
 
 Add MetAlerts to `weather_assess_marine_trip_risk` (gale and storm surge warnings along the route). Reuses `fetchAlertsForAssessment`.
 

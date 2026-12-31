@@ -25,7 +25,7 @@ const PRODUCTS: Product[] = [
     version: '2.0',
     coverage: 'World',
     description:
-      'Weather forecasts for any location on Earth. Provides hourly temperature, wind, precipitation, humidity, dew point, cloud cover by layer (low/medium/high), fog, and conditions.',
+      'Weather forecasts for any location on Earth. Provides hourly temperature, "feels like" temperature, wind, precipitation and its probability, thunder probability, humidity, dew point, pressure, UV index, cloud cover by layer (low/medium/high), fog, and conditions.',
     tool: 'weather_get_location_forecast',
     documentation: 'https://api.met.no/weatherapi/locationforecast/2.0/documentation',
   },
