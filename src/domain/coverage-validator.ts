@@ -27,6 +27,21 @@ export function isNordic(lat: number, lon: number): boolean {
 }
 
 /**
+ * Note for forecasts outside the Nordic region, where MET's Locationforecast
+ * uses a coarser global model instead of its high-resolution Nordic model.
+ * Returns undefined inside the Nordic region.
+ *
+ * @param lat - Latitude in degrees
+ * @param lon - Longitude in degrees
+ * @returns Note to include in the response, or undefined
+ */
+export function globalModelNote(lat: number, lon: number): string | undefined {
+  return isNordic(lat, lon)
+    ? undefined
+    : "Outside the Nordic region: MET's forecast here comes from a coarser global model, so expect less local detail than in Norway and the Nordic countries.";
+}
+
+/**
  * Check if coordinates are within Norway (for Air Quality)
  *
  * Norway coverage roughly:

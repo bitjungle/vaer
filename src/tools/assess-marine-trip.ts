@@ -19,6 +19,12 @@ import {
   RiskLevel,
   type RiskLevelType,
 } from './marine-conditions.js';
+import {
+  AssessmentAlertSchema,
+  fetchAlertsForAssessment,
+  describeAlert,
+  type AssessmentAlert,
+} from './alerts.js';
 
 /**
  * Waypoint schema
@@ -93,6 +99,11 @@ export const AssessMarineTripOutputSchema = z.object({
   overall_risk: TripRiskLevel,
   waypoint_assessments: z.array(WaypointAssessmentSchema),
   hotspots: z.array(RiskHotspotSchema),
+  alerts: z
+    .array(AssessmentAlertSchema)
+    .optional()
+    .describe('MET weather warnings at the start and end of the route during the window'),
+  alerts_note: z.string().optional(),
   recommendation: z.string(),
   summary: z.string(),
 });
@@ -145,6 +156,34 @@ function aggregateTripRisk(waypointAssessments: WaypointAssessment[]): TripRiskL
   } else {
     return 'safe';
   }
+}
+
+const TRIP_RISK_ORDER: TripRiskLevelType[] = ['safe', 'caution', 'dangerous', 'extreme'];
+
+/**
+ * Official warnings raise the trip risk: orange to at least caution,
+ * red to at least dangerous.
+ */
+export function applyWarningsToRisk(
+  risk: TripRiskLevelType,
+  alerts: AssessmentAlert[]
+): TripRiskLevelType {
+  const minimum: TripRiskLevelType = alerts.some((a) => a.awareness_level === 'red')
+    ? 'dangerous'
+    : alerts.some((a) => a.awareness_level === 'orange')
+      ? 'caution'
+      : 'safe';
+  return TRIP_RISK_ORDER.indexOf(minimum) > TRIP_RISK_ORDER.indexOf(risk) ? minimum : risk;
+}
+
+/** Recommendation sentence about official warnings, if any */
+function warningRecommendation(alerts: AssessmentAlert[]): string | null {
+  if (alerts.length === 0) return null;
+  const serious = alerts.filter((a) => a.awareness_level !== 'yellow');
+  const names = [...new Set((serious.length > 0 ? serious : alerts).map((a) => `${a.event_name} (${a.awareness_level})`))];
+  return serious.length > 0
+    ? `Official MET warning in effect: ${names.join(', ')}. Postpone unless you are sure the warning does not affect your route.`
+    : `Yellow MET warning in effect: ${names.join(', ')}. Check the details before departure.`;
 }
 
 /**
@@ -308,18 +347,46 @@ export async function handleAssessMarineTrip(
       });
     }
 
-    // Aggregate trip risk
-    const overallRisk = aggregateTripRisk(waypointAssessments);
+    // Official warnings at the start and end of the route (best effort;
+    // MET's warning areas are large, so two points cover a typical trip)
+    const routeEnds = [input.route[0], input.route[input.route.length - 1]];
+    const alerts: AssessmentAlert[] = [];
+    const alertNotes: string[] = [];
+    for (const point of routeEnds) {
+      const result = await fetchAlertsForAssessment(
+        { lat: point.lat, lon: point.lon },
+        input.language,
+        proxyClient,
+        timeWindow
+      );
+      if (result.note) alertNotes.push(result.note);
+      for (const alert of result.alerts ?? []) {
+        const duplicate = alerts.some(
+          (a) =>
+            a.event_name === alert.event_name &&
+            a.area === alert.area &&
+            a.valid_from === alert.valid_from
+        );
+        if (!duplicate) alerts.push(alert);
+      }
+    }
+
+    // Aggregate trip risk, raised by official warnings
+    const overallRisk = applyWarningsToRisk(
+      aggregateTripRisk(waypointAssessments),
+      alerts
+    );
 
     // Sort hotspots by risk level (highest first)
     allHotspots.sort((a, b) => riskToNumeric(b.risk_level) - riskToNumeric(a.risk_level));
 
     // Generate recommendation
-    const recommendation = generateRecommendation(
-      overallRisk,
-      input.vesselType,
-      allHotspots
-    );
+    const recommendation = [
+      warningRecommendation(alerts),
+      generateRecommendation(overallRisk, input.vesselType, allHotspots),
+    ]
+      .filter(Boolean)
+      .join(' ');
 
     // Build output
     const output: AssessMarineTripOutput = {
@@ -329,14 +396,19 @@ export async function handleAssessMarineTrip(
       overall_risk: overallRisk,
       waypoint_assessments: waypointAssessments,
       hotspots: allHotspots,
+      alerts: alerts.length > 0 || alertNotes.length === 0 ? alerts : undefined,
+      alerts_note: alertNotes[0],
       recommendation,
-      summary: generateSummary(
-        input.route,
-        input.vesselType,
-        overallRisk,
-        waypointAssessments,
-        allHotspots
-      ),
+      summary: [
+        generateSummary(
+          input.route,
+          input.vesselType,
+          overallRisk,
+          waypointAssessments,
+          allHotspots
+        ),
+        ...alerts.map((a) => `Warning: ${describeAlert(a)}`),
+      ].join('\n'),
     };
 
     logger.info('Assess marine trip tool completed', {

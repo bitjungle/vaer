@@ -34,6 +34,7 @@ import {
   type WeatherPoint,
 } from './location-forecast.js';
 import { fetchAlertsForAssessment } from './alerts.js';
+import { fetchMoonDays, isMoonUp } from '../domain/moon.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -116,28 +117,6 @@ export interface StargazingWindow {
   to: string;
   duration_hours: number;
   rating: StargazingRatingType;
-}
-
-/**
- * MET Sunrise 3.0 moon response (times in UTC with offset=+00:00).
- * Rise/set times are null on days when the moon doesn't rise or set.
- */
-interface MetMoonResponse {
-  properties: {
-    moonrise: { time: string | null };
-    moonset: { time: string | null };
-    high_moon: { time: string; disc_centre_elevation: number; visible: boolean };
-    low_moon: { time: string; disc_centre_elevation: number; visible: boolean };
-    moonphase: number;
-  };
-}
-
-export interface MoonDay {
-  date: string;
-  rise: Date | null;
-  set: Date | null;
-  upAllDay: boolean;
-  phase: number;
 }
 
 /**
@@ -247,62 +226,6 @@ export function rateHour(
   return { rating, reasons, dewRisk };
 }
 
-/** Fetch MET moon data for each UTC date */
-async function fetchMoonDays(
-  dates: string[],
-  lat: number,
-  lon: number,
-  proxyClient: ProxyClient
-): Promise<MoonDay[]> {
-  const days: MoonDay[] = [];
-
-  // Sequential to stay within the proxy's rate limit
-  for (const date of dates) {
-    const params = new URLSearchParams({
-      lat: lat.toString(),
-      lon: lon.toString(),
-      date,
-      offset: '+00:00',
-    });
-    const response = await proxyClient.fetch<MetMoonResponse>(
-      `/weatherapi/sunrise/3.0/moon?${params.toString()}`
-    );
-    const p = response.data.properties;
-    days.push({
-      date,
-      rise: p.moonrise.time ? new Date(p.moonrise.time) : null,
-      set: p.moonset.time ? new Date(p.moonset.time) : null,
-      upAllDay: p.low_moon.visible,
-      phase: p.moonphase,
-    });
-  }
-
-  return days;
-}
-
-/**
- * Whether the moon is above the horizon at a time: the latest rise or set
- * before it decides. Days without rise or set fall back to MET's
- * visibility flags.
- */
-export function isMoonUp(time: Date, days: MoonDay[]): boolean {
-  const events = days
-    .flatMap((d) => [
-      ...(d.rise ? [{ time: d.rise, up: true }] : []),
-      ...(d.set ? [{ time: d.set, up: false }] : []),
-    ])
-    .sort((a, b) => a.time.getTime() - b.time.getTime());
-
-  const before = events.filter((e) => e.time <= time);
-  if (before.length > 0) return before[before.length - 1].up;
-
-  const after = events.find((e) => e.time > time);
-  if (after) return !after.up; // Next event is a set → up now
-
-  const day = days.find((d) => d.date === utcDate(time)) ?? days[0];
-  return day ? day.upAllDay : false;
-}
-
 /** Group consecutive good-or-better hours into windows */
 function findBestWindows(slots: StargazingSlot[]): StargazingWindow[] {
   const windows: StargazingWindow[] = [];
@@ -396,6 +319,7 @@ export async function handleAssessStargazing(
     const forecast = forecastResult.structuredContent as {
       source: { cached: boolean; ageSeconds?: number };
       hours: WeatherPoint[];
+      notes?: string[];
     };
 
     // Nights run from local solar noon to the next solar noon
@@ -414,7 +338,7 @@ export async function handleAssessStargazing(
         ])
       ),
     ].slice(0, LIMITS.maxMoonDays);
-    const moonDays = await fetchMoonDays(moonDates, lat, lon, proxyClient);
+    const { days: moonDays } = await fetchMoonDays(moonDates, lat, lon, proxyClient);
 
     // Rate each dark hour
     const slots: StargazingSlot[] = [];
@@ -523,6 +447,7 @@ export async function handleAssessStargazing(
         i > 0 && new Date(h.time).getTime() - new Date(forecast.hours[i - 1].time).getTime() > HOUR_MS
     );
     if (warnings.note) notes.push(warnings.note);
+    notes.push(...(forecast.notes ?? []));
     if (hasCoarseData) {
       notes.push(
         'Beyond about 2.5 days the forecast is 6-hourly, so only some dark hours are rated and fog and gusts are not available.'
@@ -550,6 +475,7 @@ export async function handleAssessStargazing(
       summary: [
         generateSummary(input.target, nights, bestWindows),
         ...warnings.summaryLines,
+        ...(forecast.notes ?? []),
       ].join('\n'),
     };
 

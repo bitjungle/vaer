@@ -25,7 +25,7 @@ const PRODUCTS: Product[] = [
     version: '2.0',
     coverage: 'World',
     description:
-      'Weather forecasts for any location on Earth. Provides hourly temperature, wind, precipitation, humidity, dew point, cloud cover by layer (low/medium/high), fog, and conditions.',
+      'Weather forecasts for any location on Earth. Provides hourly temperature, "feels like" temperature, wind, precipitation and its probability, thunder probability, humidity, dew point, pressure, UV index, cloud cover by layer (low/medium/high), fog, and conditions.',
     tool: 'weather_get_location_forecast',
     documentation: 'https://api.met.no/weatherapi/locationforecast/2.0/documentation',
   },
@@ -70,8 +70,8 @@ const PRODUCTS: Product[] = [
     version: '3.0',
     coverage: 'World',
     description:
-      'Moonrise, moonset and moon phase for stargazing assessments. Sun times and twilight are computed locally from the sun position.',
-    tool: 'weather_assess_stargazing_window',
+      'Moonrise, moonset and moon phase for any date (weather_get_sun_moon) and for stargazing assessments (weather_assess_stargazing_window). Sun times and twilight are computed locally from the sun position.',
+    tool: 'weather_get_sun_moon',
     documentation: 'https://api.met.no/weatherapi/sunrise/3.0/documentation',
   },
   {

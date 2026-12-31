@@ -19,7 +19,7 @@ Priorities below follow from that, and from what MET actually offers. See [MET A
 
 ## Current State (2026-12-31)
 
-- **10 tools:** location forecast, nowcast, air quality, recent observations, marine conditions, weather warnings, outdoor activity assessment, stargazing assessment, marine trip risk, Norwegian place name resolution
+- **11 tools:** location forecast, nowcast, air quality, recent observations, marine conditions, weather warnings, sun and moon, outdoor activity assessment, stargazing assessment, marine trip risk, Norwegian place name resolution
 - **MET products:** Locationforecast 2.0 (`complete`), Nowcast 2.0, Airqualityforecast 0.1, Oceanforecast 2.0, MetAlerts 2.0, Sunrise 3.0 (moon), Frost
 - **Places:** 31,839 Norwegian places with Sámi, Kven and historical names as alternatives
 - Stdio and Streamable HTTP transports; deployed with Docker Compose
@@ -36,35 +36,16 @@ Priorities below follow from that, and from what MET actually offers. See [MET A
 | `weather_assess_stargazing_window`: darkness, sun and moon, clouds, dew and wind per dark hour | #6 |
 | Docs: focus on MET data for weather and amateur astronomy; MET API usage audit | #7 |
 | `weather_get_alerts` (MetAlerts 2.0); warnings in the outdoor and stargazing assessments | #8 |
+| `weather_get_sun_moon`: sun, twilight, darkness and moon for any date, up to 31 days | #9 |
+| Location forecast: precipitation and thunder probability, UV, "feels like", pressure; thunder risk in the outdoor assessment | #9 |
+| MET warnings in the marine trip assessment (orange/red raise the trip risk) | #9 |
+| Geographic focus made explicit: server instructions, coverage in tool descriptions, note outside the Nordic region | #9 |
 
 ---
 
 ## P0: Next Up
 
-### 1. Sun and Moon for Any Date (Sunrise 3.0)
-
-**Why:** The stargazing tool only covers the forecast range (about 10 days). Astronomers plan dark-sky trips weeks ahead around the new moon, and everyone asks about daylight.
-
-**Scope**
-
-- New tool, e.g. `weather_get_sun_moon`: for a place and a date range, per day: sunrise, sunset, civil/nautical/astronomical twilight, moonrise, moonset, phase and illumination; plus next new and full moon
-- Reuse `src/domain/astronomy.ts` (sun) and Sunrise 3.0 `moon`
-
-**Open question:** one MET call per date limits long ranges (proxy: 5 requests/s, burst 10). Cap the range (e.g. 31 days), or compute the moon locally for long ranges and use MET for near dates.
-
-### 2. More Forecast Fields for General Users
-
-**Why:** VÆR already fetches these from Locationforecast `complete`, but drops them.
-
-**Scope**
-
-- Add `probability_of_precipitation`, `probability_of_thunder`, `precipitation_amount_min/max`, `ultraviolet_index_clear_sky`, `apparent_air_temperature` ("feels like"), `air_pressure_at_sea_level` to `weather_get_location_forecast`
-- Use precipitation and thunder probability in `weather_assess_outdoor_activity_window`
-- Small change; same pattern as PR #5
-
-### 3. Warnings for Marine Trips
-
-Add MetAlerts to `weather_assess_marine_trip_risk` (gale and storm surge warnings along the route). Reuses `fetchAlertsForAssessment`.
+All P0 items so far are done (see the table above). The strongest candidates to promote from P1 are current cloud cover from satellite (4) and astronomy workflow polish (5).
 
 ---
 

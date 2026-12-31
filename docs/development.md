@@ -125,13 +125,14 @@ curl -X POST http://localhost:3000/mcp \
   -d '{"jsonrpc":"2.0","method":"tools/list","params":{},"id":1}'
 ```
 
-**Expected output:** JSON-RPC response with list of 10 tools:
+**Expected output:** JSON-RPC response with list of 11 tools:
 - `weather_get_location_forecast`
 - `weather_get_nowcast`
 - `weather_get_air_quality`
 - `weather_get_marine_conditions`
 - `weather_get_recent_observations`
 - `weather_get_alerts`
+- `weather_get_sun_moon`
 - `weather_assess_outdoor_activity_window`
 - `weather_assess_stargazing_window`
 - `weather_assess_marine_trip_risk`
@@ -581,17 +582,18 @@ Once the full stack is running, you have:
 
 ### MCP Capabilities
 
-**10 Tools:**
+**11 Tools:**
 1. `weather_get_location_forecast` - Global weather forecasts
 2. `weather_get_nowcast` - Nordic 2-hour precipitation
 3. `weather_get_air_quality` - Norway air quality & AQI
 4. `weather_get_marine_conditions` - Coastal marine weather
 5. `weather_get_recent_observations` - Observed weather (Frost API)
 6. `weather_get_alerts` - Official MET weather warnings (MetAlerts)
-7. `weather_assess_outdoor_activity_window` - Activity planning
-8. `weather_assess_stargazing_window` - Stargazing planning (darkness, moon, clouds)
-9. `weather_assess_marine_trip_risk` - Marine trip risk assessment
-10. `places_resolve_name` - Norwegian place name resolution
+7. `weather_get_sun_moon` - Sun, twilight, darkness and moon for any date
+8. `weather_assess_outdoor_activity_window` - Activity planning
+9. `weather_assess_stargazing_window` - Stargazing planning (darkness, moon, clouds)
+10. `weather_assess_marine_trip_risk` - Marine trip risk assessment
+11. `places_resolve_name` - Norwegian place name resolution
 
 **7 Resources:**
 - `metno://license` - MET Norway license information

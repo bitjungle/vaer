@@ -26,6 +26,22 @@ VÆR provides **quality data from MET** to two audiences:
 
 Which MET products and fields serve these goals, and which are unused or unavailable, is tracked in [MET API Usage](met-api-usage.md).
 
+### 1.1b Geographic Focus
+
+VÆR follows MET's focus: **Norway and the Nordic region**. The server makes this explicit to the model in three layers, rather than relying on it to know MET's coverage:
+
+1. **Server instructions** (`src/server-instructions.ts`, sent in the MCP `initialize` result): purpose, which tools cover which area, how to combine tools, UTC times, attribution.
+2. **Tool descriptions** state each tool's coverage. This matters most, since every client shows descriptions to the model, while not all clients use server instructions.
+3. **Responses:** tools limited to an area return `OUT_OF_COVERAGE` outside it. Worldwide tools built on Locationforecast (`weather_get_location_forecast`, the outdoor and stargazing assessments) add a note outside the Nordic region (`globalModelNote()`), where MET uses a coarser global model instead of its high-resolution Nordic model.
+
+| Coverage | Tools |
+|---|---|
+| Norway | `places_resolve_name`, `weather_get_air_quality`, `weather_get_alerts` (+ sea areas, Svalbard), `weather_get_recent_observations` (stations in Norway and Svalbard) |
+| Coastal Norway | `weather_get_marine_conditions`, `weather_assess_marine_trip_risk` |
+| Nordic region | `weather_get_nowcast` |
+| Worldwide, best in the Nordic region | `weather_get_location_forecast`, `weather_assess_outdoor_activity_window`, `weather_assess_stargazing_window` |
+| Worldwide, same accuracy everywhere | `weather_get_sun_moon` |
+
 ### 1.2 Non-Goals
 
 * Not a full clone of all `api.met.no` endpoints; aviation and specialist products are out of scope.
@@ -202,6 +218,8 @@ Both transports MUST expose identical capabilities.
   * `relative_humidity` (%), `dew_point_temperature` (°C)
   * `cloud_area_fraction` (%), plus `cloud_area_fraction_low` / `_medium` / `_high` (%)
   * `fog_area_fraction` (%) and `wind_speed_of_gust` (m/s), hourly part of the forecast only
+  * `probability_of_precipitation` and `probability_of_thunder` (%, next hour), `precipitation_rate_min` / `_max` (mm/h), `ultraviolet_index_clear_sky`: hourly part only
+  * `apparent_air_temperature` (°C, "feels like") and `air_pressure_at_sea_level` (hPa)
   * `symbol_code` (MET icon code)
   * Optionally (`includeProbabilistic`): `air_temperature_p10` / `_p90`
 * **ComfortScore**
@@ -503,7 +521,31 @@ Official MET Norway weather warnings for a position.
 
 **In assessments**
 
-* `weather_assess_outdoor_activity_window` and `weather_assess_stargazing_window` add warnings that overlap their window (`alerts`, compact form) and list them in the summary. Best effort: outside the MetAlerts area nothing is fetched, and if MET is unavailable the assessment still returns, with a note.
+* `weather_assess_outdoor_activity_window`, `weather_assess_stargazing_window` and `weather_assess_marine_trip_risk` add warnings that overlap their window (`alerts`, compact form) and list them in the summary. Best effort: outside the MetAlerts area nothing is fetched, and if MET is unavailable the assessment still returns, with a note.
+
+---
+
+### 6.6b Tool: `weather_get_sun_moon`
+
+**Purpose**
+Sun and moon for any place and dates, beyond the forecast range: planning dark-sky observing around the new moon, and daylight questions.
+
+**Inputs**
+
+* `location`, `language`.
+* `startDate` (`YYYY-MM-DD`, UTC; default today) and `days` (1–31, default 7).
+
+**Data**
+
+* Sun computed locally (`src/domain/astronomy.ts`): sunrise, sunset, civil/nautical/astronomical dawn and dusk, solar noon elevation. Each day runs from solar midnight to solar midnight.
+* Moon from MET Sunrise 3.0 `moon` via `src/domain/moon.ts`: one call per date plus one, sequential and paced (250 ms after the first 8 calls) to stay within the proxy rate limit. A 31-day request takes about 10 s uncached.
+
+**Output**
+
+* `days: [{ date, sun_status ("normal" | "midnight_sun" | "polar_night"), sunrise, sunset, day_length_hours, solar_noon_elevation, civil_dawn, civil_dusk, nautical_dawn, nautical_dusk, astronomical_dawn, astronomical_dusk, dark_night: { from, to, hours, moon_free_hours } | null, moonrise, moonset, moon_phase, moon_phase_degrees, moon_illumination }]`
+* `dark_night` is the astronomical darkness of the night starting that evening (solar noon to next solar noon); `moon_free_hours` is the part with the moon below the horizon.
+* `moon_phases: [{ phase, approximate_time }]`: new moon, first quarter, full moon and last quarter in the range, interpolated from MET's daily phase angle (within a few hours).
+* All times UTC; cache metadata from the moon responses.
 
 ---
 
@@ -525,7 +567,8 @@ Opinionated “service” tool: given an activity and time window, compute comfo
 
   * Running: prefer temperature 5–20°C, wind < 10 m/s, no heavy rain.
   * Kids playground: prefer > 5°C, no heavy rain, moderate wind.
-* Returns hourly list of `ComfortScore` + recommended best slots.
+* A thunder probability of 30% or more makes an hour `poor` ("thunder risk"), for safety.
+* Returns hourly list of `ComfortScore` (with precipitation and thunder probability) + recommended best slots.
 
 **Output**
 
@@ -580,9 +623,10 @@ Opinionated risk assessment for simple marine trips.
 
 **Behavior**
 
-* Calls `get_marine_conditions` at key points along route.
+* Calls `get_marine_conditions` at key points along route (up to 5 sampled waypoints).
 * Computes global risk levels (low/medium/high) + location/time hotspots.
-* Outputs structured risk report.
+* Fetches MET warnings (MetAlerts) at the start and end of the route for the window, deduplicated. Orange warnings raise the overall risk to at least `caution`, red to at least `dangerous`; the recommendation names the warnings.
+* Outputs structured risk report, with `alerts` (compact) and warnings in the summary.
 
 ---
 
