@@ -6,6 +6,7 @@ times (for rating moonlight in stargazing assessments).
 
 from dataclasses import dataclass, asdict
 from datetime import datetime, timedelta
+from functools import lru_cache
 
 import numpy as np
 from skyfield import almanac
@@ -14,6 +15,7 @@ from skyfield.magnitudelib import planetary_magnitude
 from starplot import DSO, _
 
 from .ephemeris import PLANETS, earth, ephemeris, timescale
+from .starplot_lock import one_at_a_time
 
 # OpenNGC object types, as used by Starplot's catalog
 DSO_TYPES: dict[str, str] = {
@@ -84,8 +86,11 @@ class VisibleObject:
     common_name: str | None = None
 
 
-def _messier_catalog():
-    return [d for d in DSO.find(where=[_.m.notnull()]) if d.type != "Dup"]
+@lru_cache(maxsize=1)
+@one_at_a_time
+def _messier_catalog() -> tuple:
+    """Messier objects without duplicates. The catalog is static, so it is read once."""
+    return tuple(d for d in DSO.find(where=[_.m.notnull()]) if d.type != "Dup")
 
 
 def _track(observer, target, times):
