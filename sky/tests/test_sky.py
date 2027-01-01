@@ -3,14 +3,16 @@ Tests for vaer-sky. Reference values are well-known 2025 events and MET's
 Sunrise 3.0 values for Skien (59.21 N, 9.61 E).
 """
 
-from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 
 from vaer_sky.app import app
+from vaer_sky.charts import horizon_chart
 from vaer_sky.events import find_events
-from vaer_sky.visibility import compass, moon_positions, visible_objects
+from vaer_sky.visibility import _messier_catalog, compass, moon_positions, visible_objects
 
 SKIEN = (59.21, 9.61)
 UTC = timezone.utc
@@ -124,3 +126,22 @@ def test_horizon_and_zenith_charts_with_planets_up(kind):
     response = client.post("/chart", json={"kind": kind, "lat": 59.21, "lon": 9.61, "time": "2027-01-07T01:00:00Z"})
     assert response.status_code == 200
     assert response.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_parallel_requests_share_starplot_safely():
+    # Clients call several sky tools at once, and FastAPI runs each request in
+    # its own thread. Starplot's shared DuckDB connection must not be used by
+    # two threads at the same time.
+    _messier_catalog.cache_clear()
+    time = datetime(2027, 1, 1, 22, 50, tzinfo=UTC)
+
+    def chart():
+        return horizon_chart(*SKIEN, time, resolution=600)
+
+    def visible():
+        return visible_objects(*SKIEN, time, time + timedelta(hours=1))
+
+    jobs = [chart, visible, chart, visible]
+    with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+        results = [future.result() for future in [pool.submit(job) for job in jobs]]
+    assert all(results)

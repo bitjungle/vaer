@@ -16,6 +16,7 @@ from starplot.styles import PlotStyle, extensions
 from skyfield.api import wgs84
 
 from .ephemeris import PLANETS, earth, ephemeris, timescale
+from .starplot_lock import one_at_a_time
 
 NIGHT_STYLE = PlotStyle().extend(extensions.BLUE_DARK, extensions.MAP)
 
@@ -48,6 +49,7 @@ def _decorate(plot, time: datetime, lat: float, lon: float,
     plot.constellation_labels()
 
 
+@one_at_a_time
 def horizon_chart(lat: float, lon: float, time: datetime, azimuth: float = 180,
                   resolution: int = 1800) -> bytes:
     observer = Observer(lat=lat, lon=lon, dt=time)
@@ -64,6 +66,7 @@ def horizon_chart(lat: float, lon: float, time: datetime, azimuth: float = 180,
     return _export(plot)
 
 
+@one_at_a_time
 def zenith_chart(lat: float, lon: float, time: datetime, resolution: int = 1800) -> bytes:
     observer = Observer(lat=lat, lon=lon, dt=time)
     plot = ZenithPlot(observer=observer, style=NIGHT_STYLE, resolution=resolution, scale=0.9)
@@ -122,6 +125,7 @@ def _mark_planets(plot, time: datetime, lat: float, lon: float) -> None:
             )
 
 
+@one_at_a_time
 def optic_chart(lat: float, lon: float, time: datetime, target: str, optic: dict,
                 resolution: int = 1600) -> bytes:
     ra, dec, label = resolve_target(target, time, lat, lon)
