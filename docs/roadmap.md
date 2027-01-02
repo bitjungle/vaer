@@ -17,11 +17,12 @@ Priorities below follow from that, and from what MET actually offers. See [MET A
 
 ---
 
-## Current State (2026-12-31)
+## Current State (2027-01-01)
 
-- **11 tools:** location forecast, nowcast, air quality, recent observations, marine conditions, weather warnings, sun and moon, outdoor activity assessment, stargazing assessment, marine trip risk, Norwegian place name resolution
+- **14 tools:** location forecast, nowcast, air quality, recent observations, marine conditions, weather warnings, sun and moon, outdoor activity assessment, stargazing assessment, marine trip risk, Norwegian place name resolution, and the sky tools (visible objects, sky chart, astronomical events)
 - **MET products:** Locationforecast 2.0 (`complete`), Nowcast 2.0, Airqualityforecast 0.1, Oceanforecast 2.0, MetAlerts 2.0, Sunrise 3.0 (moon), Frost
 - **Places:** 31,839 Norwegian places with Sámi, Kven and historical names as alternatives
+- **Astronomy:** `vaer-sky` service (Skyfield, Starplot) on the internal Docker network
 - Stdio and Streamable HTTP transports; deployed with Docker Compose
 
 ### Done since v1
@@ -40,14 +41,28 @@ Priorities below follow from that, and from what MET actually offers. See [MET A
 | Location forecast: precipitation and thunder probability, UV, "feels like", pressure; thunder risk in the outdoor assessment | #9 |
 | MET warnings in the marine trip assessment (orange/red raise the trip risk) | #9 |
 | Geographic focus made explicit: server instructions, coverage in tool descriptions, note outside the Nordic region | #9 |
-| MCP spec 2026-07-28 via SDK v2 (2025 clients still served); Host/Origin validation; tool titles, annotations and output schemas; fixed Nowcast (MET retired `compact`) | #10 |
+| MCP spec 2026-07-28 via SDK v2 (2025 clients still served); Host/Origin validation; tool titles, annotations and output schemas; fixed Nowcast (MET retired `compact`) | #13 |
+| User guide `README-user.md` with example questions | #12 |
 | Astronomy service `vaer-sky` (Skyfield, Starplot): `sky_get_visible_objects`, `sky_get_chart`, `sky_get_events`; moon altitude and targets in the stargazing assessment | #11 |
+| Sky charts on x86: planets drawn as markers in all chart kinds; visible planet labels; `vaer` healthcheck over IPv4 | #14, #15 |
+| Parallel sky tool calls: Starplot use serialized, Messier catalog cached | #16 |
 
 ---
 
 ## P0: Next Up
 
-All P0 items so far are done (see the table above). The strongest candidates to promote from P1 are current cloud cover from satellite (4) and astronomy workflow polish (5).
+Item numbers are stable IDs, so new items get the next free number whatever their priority.
+
+### 13. Weather Type in Summaries
+
+The text summaries of `weather_get_location_forecast` and `weather_get_nowcast` give temperature and wind but not the weather type, which is only in the raw `symbol_code` (e.g. `lightrainshowers_day`). Summarize it in words, for example "partly cloudy, rain showers 14–17".
+
+- Source: `legend.csv` from [metno/weathericons](https://github.com/metno/weathericons/tree/main/weather) (MIT), with names in English, Bokmål and Nynorsk for every symbol code; choose by the existing `language` input
+- Optionally add `symbol_name` next to `symbol_code` in the output
+- Adds a few tokens per call and helps every client, including text-only ones
+- Mind MET's misspelled codes `lightssleetshowersandthunder` and `lightssnowshowersandthunder`; they are correct as codes and must not be "fixed"
+
+The strongest candidates to promote from P1 are current cloud cover from satellite (4) and astronomy workflow polish (5).
 
 ---
 
@@ -97,6 +112,19 @@ API key authentication (`VAER_AUTH_MODE=api-key`) and configurable CORS, for dep
 ### 11. Astronomy Data Beyond MET (needs a decision)
 
 MET does not forecast seeing, transparency, light pollution or aurora activity, and satellite passes (ISS) need TLE data from CelesTrak. Skyfield can already compute satellite passes. Adding any of these means live non-MET sources, licences and attribution, which changes the project's "quality data from MET" focus. Decide before building.
+
+### 14. Forecast View with Weather Icons (MCP Apps)
+
+An hour-by-hour forecast view with MET's weather icons, drawn in the chat window by clients that support [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude, ChatGPT, VS Code, Goose). The forecast tool points to a `ui://` HTML resource; other clients keep the text answer.
+
+- **No model tokens:** the view is shown to the user only; the model gets the same text and structured data as today
+- **Value:** easier to read at a glance, but no information beyond `symbol_code`; lower value for the astronomy audience than the sky charts
+- **Check first:** that MCP Apps views render in Claude Desktop through `mcp-remote` (how vaer is reached from the home network)
+- **Icons:** SVG from [metno/weathericons](https://github.com/metno/weathericons/tree/main/weather) (MIT, © Yr; bundle with the licence notice), with day, night and polar twilight variants. Embed each as a separate image: the SVGs reuse internal IDs such as `cloud` and `sun`
+- **Warning icons**, if added: [nrkno/yr-warning-icons](https://github.com/nrkno/yr-warning-icons) (CC BY 4.0), which requires crediting Yr/NRK in the view
+- Library: `@modelcontextprotocol/ext-apps` (built for SDK v2)
+
+**Decided against:** sending weather icons to the model as image content. An icon carries the same information as `symbol_code` at about ten times the tokens (a 200×200 PNG is about 50 tokens, the code about 5), so every forecast call would cost about 1,200 more tokens for a 24-hour window. Images are worth their tokens only when they carry information the text does not, as the sky charts do.
 
 ### 12. Other
 
